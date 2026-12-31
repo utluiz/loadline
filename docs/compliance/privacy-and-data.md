@@ -75,9 +75,9 @@ Nothing, unless the operator configures it:
 
 ## Logs
 
-loadline logs to standard error, each line prefixed with `loadline:`. The lines contain the start-up summary (including the service's command line and the listen addresses), limiter decisions, and worker starts and exits with process ids and exit statuses. They do not contain requests, client addresses, headers or bodies. `--quiet` limits the log to errors.
+loadline logs to standard error, each line prefixed with `loadline:`. The lines contain the start-up summary (including the worker executable and listen addresses), limiter decisions, and worker starts and exits with process ids and exit statuses. They do not contain requests, client addresses, headers or bodies. `--quiet` limits the log to errors.
 
-A secret passed on the service's command line would appear in the start-up line, as it does in the process list. Pass secrets through the environment or a file instead.
+Startup and launch errors omit worker arguments. Arguments can still appear in the process list. Use the service's secret store or a private file for credentials.
 
 ## Personal data and data protection law
 

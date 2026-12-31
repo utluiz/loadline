@@ -51,7 +51,7 @@ Clients give up after a second. First with loadline only watching, then with
 it in charge. Reproduce it with `mise run demo`.
 
 <p align="center">
-  <img src="docs/assets/demo-latency.svg" alt="Terminal output of two 55-second runs against the same service at twice its capacity. With loadline only watching, about half the requests fail. With loadline in charge, none fail: the excess is turned away and the rest are answered at normal latency." width="880">
+  <img src="docs/assets/demo-latency.svg" alt="Terminal output of two 55-second runs against the same service at twice its capacity. With loadline only watching, about half the requests fail. With loadline in charge, 15,235 finish in time and 12,515 are turned away." width="880">
 </p>
 
 | 27,750 requests | Answered in time | Turned away | Failed | Median latency in the overload |
@@ -60,9 +60,9 @@ it in charge. Reproduce it with `mise run demo`.
 | loadline in charge | 15,235 | 12,515 | **0** | 77 ms |
 
 Without it, clients wait up to a second to find out their request failed.
-With it, the service does the same amount of useful work, nobody waits for a
-failure, and the load factor reads 2.0: the autoscaler is told, in so many
-words, that twice the capacity is being asked for.
+With it, 491 more requests finish in time. The other 12,515 receive an
+overload response, which callers still need to handle. A load factor of 2.0
+signals demand for twice the measured capacity.
 
 When requests hold memory, the difference is between serving and
 crash-looping (`mise run demo -- memory`, [transcript](docs/assets/demo-memory.txt)):

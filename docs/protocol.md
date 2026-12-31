@@ -61,7 +61,7 @@ report that mentions the pool. Declaring a pool twice is harmless.
 | `name` | required | 1 to 64 characters out of letters, digits and `-_.:/` |
 | `profile` | optional | `latency`, `balanced` or `throughput`. Default: the agent's |
 | `priority` | optional | `critical`, `normal` or `low`: which pools back off first under resource pressure. Default `normal` |
-| `max` | optional | Never allow more concurrent work than this, across all processes |
+| `max` | optional | Target upper bound across processes. Each connected member gets at least one slot, and critical work has extra headroom |
 | `min` | optional | Never limit below this |
 
 ### `report`
@@ -89,7 +89,8 @@ What happened since the previous report. Send one every `report_ms` (see
 }
 ```
 
-Per pool:
+Per pool, for the pools this connection has declared. What a report says
+about any other pool is ignored:
 
 | Field | |
 |---|---|

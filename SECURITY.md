@@ -69,7 +69,7 @@ What loadline assumes about its surroundings, and what it does not do.
 
 **Priority header.** The proxy ignores the `x-loadline-priority` request header unless `--trust-priority-header` is set. With the flag, any caller can mark its requests `critical`. Use it only where every caller is trusted, or where the header is set or removed by something in front.
 
-**Health-check detection.** Requests whose `User-Agent` starts with `ELB-HealthChecker`, `kube-probe` or `GoogleHC`, and requests for a `--health-path`, are treated as critical so that a busy node is not taken out of rotation. A `User-Agent` can be spoofed. What a spoofer gains is small: critical work may exceed the limit by a tenth (at least one slot). It does not bypass the limit.
+**Health-check detection.** By default the proxy and HTTP SDKs prioritize requests whose `User-Agent` starts with `ELB-HealthChecker`, `kube-probe` or `GoogleHC`. Configure explicit health paths at the enforcing layer to replace this heuristic. List every path that needs automatic priority. A `User-Agent` can be spoofed. What a spoofer gains is small: critical work may exceed the limit by a tenth (at least one slot). It does not bypass the limit.
 
 **Worker processes.** `loadline run` executes the command it is given, with loadline's own privileges and environment. For Node.js commands it adds `--require <path to @loadline/node/register.js>` to `NODE_OPTIONS` when the SDK is installed in a `node_modules` directory at or above the working directory. `--no-inject` turns that off.
 

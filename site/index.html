@@ -62,6 +62,23 @@
   .ways p { color: var(--dim); font-size: 15.5px; margin: 10px 0 0; }
   footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--dim); font-size: 15px; }
   footer a { margin-right: 18px; }
+  .ways > div { min-width: 0; }
+  .hero pre span { white-space: nowrap; }
+  .scroll:focus-visible, pre:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  p a:not(.button), footer a { text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 540px) {
+    .wrap { padding: 0 16px; }
+    header.top { flex-wrap: wrap; gap: 14px; }
+    nav { display: flex; gap: 16px; flex-wrap: wrap; }
+    nav a { margin-left: 0; }
+    .hero { padding: 20px 0 32px; }
+    section { padding: 30px 0; }
+    .grid { grid-template-columns: 1fr; }
+    pre { word-break: keep-all; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; padding: 14px; }
+    th, td { padding: 9px 6px; }
+    .install th, .install td { display: block; }
+    .install th { border-bottom: 0; padding-bottom: 0; }
+  }
 </style>
 </head>
 <body>
@@ -83,10 +100,13 @@
 <div class="hero">
   <h1>Find the load your service can take. Hold it there.</h1>
   <p class="lede">loadline measures how much concurrent work a node can carry before it degrades, keeps the service at that line, and turns the excess away before it does damage. It reports one number for autoscaling. There is nothing to configure.</p>
-  <pre><code>loadline run --listen 8080 -- node server.js</code></pre>
+  <p>Try it locally with a Node service that listens on <code>$PORT</code>. Observe mode measures traffic without limiting it.</p>
+  <pre><code>loadline run <span>--observe-only</span> <span>--listen 127.0.0.1:8080</span> <span>-- node server.js</span></code></pre>
+  <p class="note">Send traffic to port 8080, then run <code>loadline status</code> in a second terminal to see how the service responds.</p>
   <div class="cta">
-    <a class="button primary" href="https://github.com/utluiz/loadline#start">Get started</a>
-    <a class="button" href="https://github.com/utluiz/loadline/blob/main/docs/how-it-works.md">How it works</a>
+    <a class="button primary" href="#install">Install loadline</a>
+    <a class="button" href="#start">Choose an integration</a>
+    <a class="button" href="#proof">See the results</a>
   </div>
 </div>
 
@@ -104,11 +124,12 @@
 <section aria-labelledby="proof">
   <h2 id="proof">The same overload, twice</h2>
   <p>A real Node service on a real machine: 150 requests a second, then 800 (twice what it can serve) for 30 seconds, then 150 again. Clients give up after one second. First with loadline only watching, then with it in charge.</p>
-  <div class="scroll">
-    <img class="shot" src="assets/demo-latency.svg" width="1069" height="896" alt="Terminal output of two 55-second runs against the same service at twice its capacity. With loadline only watching, about half the requests fail. With loadline in charge, none fail: the excess is turned away and the rest are answered at normal latency.">
+  <p><strong>491 more requests finished in time.</strong> Median latency during overload fell from 190 to 77 ms. Of 27,750 requests, 12,515 received an immediate overload response or were turned away after a short wait. Callers still need a retry or fallback policy.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Overload demo transcript">
+    <img class="shot" src="assets/demo-latency.svg" width="1069" height="896" alt="Terminal output of two 55-second runs against the same service at twice its capacity. With loadline only watching, about half the requests fail. With loadline in charge, 15,235 finish in time and 12,515 are turned away.">
   </div>
   <p class="note"><a href="assets/demo-latency.txt">Read it as text.</a> Run it yourself: <code>mise run demo</code>.</p>
-  <div class="scroll">
+  <div class="scroll" tabindex="0" role="region" aria-label="Overload results by mode">
   <table class="figures">
     <thead><tr><th>27,750 requests</th><th class="num">Answered in time</th><th class="num">Turned away</th><th class="num">Failed</th><th class="num">Median latency in the overload</th></tr></thead>
     <tbody>
@@ -124,14 +145,14 @@
   <h2 id="how">It knows when it is not the node's fault</h2>
   <p>A limiter that only watches latency has a failure of its own: when a database gets slow, it lowers the limit, latency stays high, it lowers it again, and the service ends up doing nothing at all.</p>
   <p>loadline judges every cut by what it bought. If lowering concurrency left throughput where it was, the node really was saturated. If throughput fell with the limit, the bottleneck is somewhere else, and loadline restores the limit and says so. The same test is applied to CPU and memory signals, so a noisy neighbour or a cache that fills memory by design does not make it shed.</p>
-  <div class="scroll">
+  <div class="scroll" tabindex="0" role="region" aria-label="Example status output">
     <img class="shot" src="assets/status.svg" width="866" height="456" alt="Output of loadline status: load factor, the node's CPU and memory, one line per pool with its limit and latency, the worker processes, what each reports about itself, and the recent decisions with their reasons.">
   </div>
-  <p class="note"><a href="assets/status.txt">Read it as text.</a> Every decision is listed with its reason.</p>
+  <p class="note"><a href="assets/status.txt">Read the status as text.</a> Recent cuts include their reasons. <a href="https://github.com/utluiz/loadline/blob/main/docs/how-it-works.md">How the limiter works</a></p>
 </section>
 
 <section aria-labelledby="start">
-  <h2 id="start">Three ways in</h2>
+  <h2 id="start">Choose an integration</h2>
   <div class="ways">
     <div>
       <h3>Wrap the command</h3>
@@ -139,10 +160,15 @@
       <p>Any HTTP service, in any language. loadline starts it (one worker per CPU for single-threaded runtimes such as Node), balances requests across the workers, and restarts those that die.</p>
     </div>
     <div>
-      <h3>Load the SDK</h3>
+      <h3>Use the Node.js SDK</h3>
       <pre><code>npm install @loadline/node
 node --require @loadline/node/register server.js</code></pre>
       <p>For Node: paces queue consumers, and lets loadline see the event loop and the heap. No code changes.</p>
+    </div>
+    <div>
+      <h3>Use the JVM SDK</h3>
+      <pre><code>io.github.utluiz:loadline:0.1.0</code></pre>
+      <p>Install the loadline binary and add the dependency for Spring Boot servlet applications, thread pools and consumers. <a href="https://github.com/utluiz/loadline/tree/main/sdk/java">JVM setup guide</a></p>
     </div>
     <div>
       <h3>Run it alongside</h3>
@@ -150,12 +176,12 @@ node --require @loadline/node/register server.js</code></pre>
       <p>A sidecar in front of a service you cannot touch.</p>
     </div>
   </div>
-  <p style="margin-top:26px">To try it on something that matters, add <code>--observe-only</code>: everything is measured, nothing is limited, and the status shows each decision it would have made.</p>
+  <p style="margin-top:26px">Start with <code>--observe-only</code> on the proxy or agent. Review <code>loadline status</code> under normal and peak traffic before enabling enforcement. A bare port listens on every interface.</p>
 </section>
 
 <section aria-labelledby="scale">
   <h2 id="scale">One number to scale on</h2>
-  <p>The load factor reads 0.5 when a node is half full, 1 when it is full, and 2 when twice as much work is arriving as it can take. It is exported for Prometheus, CloudWatch and StatsD, with ready-made manifests for the Kubernetes HorizontalPodAutoscaler, KEDA and ECS target tracking.</p>
+  <p>While capacity is unknown, the load factor reflects resource pressure. Once capacity is learned, a typical load factor reads 0.5 when a node is half full, 1 when it is full, and 2 when twice as much work is arriving as it can take. It is exported for Prometheus, CloudWatch and StatsD, with ready-made manifests for the Kubernetes HorizontalPodAutoscaler, KEDA and ECS target tracking.</p>
   <pre><code>metrics:
   - type: Pods
     pods:
@@ -165,15 +191,17 @@ node --require @loadline/node/register server.js</code></pre>
 
 <section aria-labelledby="install">
   <h2 id="install">Install</h2>
-  <table>
+  <table class="install">
     <tbody>
       <tr><th scope="row">Shell</th><td><code>curl -fsSL https://raw.githubusercontent.com/utluiz/loadline/main/install.sh | sh</code></td></tr>
       <tr><th scope="row">Homebrew</th><td><code>brew install utluiz/tap/loadline</code></td></tr>
       <tr><th scope="row">npm</th><td><code>npm install @loadline/node</code></td></tr>
+      <tr><th scope="row">Maven</th><td><code>io.github.utluiz:loadline:0.1.0</code> (SDK only, install the binary separately)</td></tr>
       <tr><th scope="row">Container</th><td><code>COPY --from=ghcr.io/utluiz/loadline:0.1 /loadline /usr/local/bin/loadline</code></td></tr>
       <tr><th scope="row">Cargo</th><td><code>cargo install loadline --locked</code></td></tr>
     </tbody>
   </table>
+  <p><a href="#start">Choose how to connect your service</a> or <a href="https://github.com/utluiz/loadline#install">verify a release</a>.</p>
   <p class="note">One binary of 2 to 3 MB for Linux (x86_64 and arm64, statically linked) and macOS. MIT licence. Every release has checksums, a software bill of materials and build provenance. It collects nothing and sends nothing anywhere you did not configure.</p>
 </section>
 </main>
