@@ -93,7 +93,9 @@ const orders = loadline.consumer(handleOrder, { pool: 'orders', poolPriority: 'c
 
 For a loop that fetches work, ask how much there is room for before fetching.
 Work that is fetched and then left waiting in memory is the usual way a slow
-consumer becomes an overloaded one:
+consumer becomes an overloaded one. Until loadline has set a limit, `max` is
+also the most the loop has in flight, so a queue that never runs dry is not
+emptied into the process in its first second:
 
 ```js
 const pool = loadline.pool('jobs', { profile: 'throughput' });

@@ -109,11 +109,22 @@ class Pool extends EventEmitter {
    */
   capacity(options = {}) {
     const max = options.max === undefined ? Infinity : options.max;
-    if (this.available > 0) return Promise.resolve(Math.min(max, this.available));
+    const room = this._room(max);
+    if (room > 0) return Promise.resolve(room);
     this._blocked++;
     return new Promise((resolve) => {
-      this._idle.push(() => resolve(Math.max(1, Math.min(max, this.available))));
+      this._idle.push(() => resolve(Math.max(1, this._room(max))));
     });
+  }
+
+  /**
+   * How much a fetch loop may take now. Until there is a limit, `max` is all
+   * it may have in flight: a source that never runs dry would otherwise be
+   * emptied into memory before there is anything to judge a limit by.
+   */
+  _room(max) {
+    const free = this.limit === null ? max - this.inflight : this.available;
+    return Math.max(0, Math.min(max, free));
   }
 
   // -- internals, shared with the HTTP instrumentation ----------------------

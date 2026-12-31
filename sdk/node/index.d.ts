@@ -54,7 +54,11 @@ export class Pool extends EventEmitter {
   acquire(options?: AcquireOptions): Promise<Release>;
   run<T>(fn: () => T | Promise<T>, options?: AcquireOptions): Promise<T>;
   tryRun<T>(fn: () => T | Promise<T>, options?: Omit<AcquireOptions, 'timeout'>): Promise<T>;
-  /** Resolves with the number of free slots (at most `max`) once there is one. */
+  /**
+   * Resolves with the number of free slots (at most `max`) once there is one.
+   * Until loadline has set a limit, `max` is also the most a fetch loop has in
+   * flight.
+   */
   capacity(options?: { max?: number }): Promise<number>;
   on(event: 'limit', listener: (limit: number | null) => void): this;
 }

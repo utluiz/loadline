@@ -131,6 +131,24 @@ test('capacity tells a fetch loop how much to fetch, and waits when there is no 
   held[2]();
 });
 
+test('before there is a limit, a fetch loop holds no more than it asked for', async () => {
+  const pool = new Pool('jobs');
+  const held = [];
+  for (let i = 0; i < 4; i++) held.push(await pool.acquire());
+  assert.equal(await pool.capacity({ max: 10 }), 6);
+  for (let i = 0; i < 6; i++) held.push(await pool.acquire());
+  let free = null;
+  pool.capacity({ max: 10 }).then((n) => { free = n; });
+  await sleep(10);
+  assert.equal(free, null, 'an endless source is not emptied into memory');
+  held.pop()();
+  await sleep(10);
+  assert.equal(free, 1);
+  // Work that does not go through a fetch loop is still admitted freely.
+  assert.equal(pool.available, Infinity);
+  for (const release of held) release();
+});
+
 test('reports what happened since the last report and starts over', async () => {
   const pool = new Pool('jobs');
   pool._setLimit(2);
