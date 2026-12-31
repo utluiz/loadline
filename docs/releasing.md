@@ -9,7 +9,7 @@ wrong.
 ```
  commits land on main ──▶ "Release pull request" workflow keeps one PR open:
                            chore(release): v0.2.0
-                             version in Cargo.toml and package.json,
+                             version in Cargo.toml, package.json, pom.xml,
                              CHANGELOG.md, Cargo.lock, third-party notices
                                         │
                               you merge it  ◀── the only manual step
@@ -20,6 +20,7 @@ wrong.
                                                    ├─▶ container image (ghcr.io)
                                                    ├─▶ npm packages
                                                    ├─▶ crates.io
+                                                   ├─▶ Maven Central
                                                    ├─▶ Homebrew tap
                                                    └─▶ setup action repository
 ```
@@ -131,6 +132,7 @@ that switches it on.
 | ghcr.io | none | none | After the first release: open the package and make it public (Package settings > Change visibility) |
 | npm | `PUBLISH_NPM=true` | `NPM_TOKEN` | Create the npm organization for the scope. Create a granular access token with read and write access to it |
 | crates.io | `PUBLISH_CRATES=true` | `CARGO_REGISTRY_TOKEN` | Create an API token with the `publish-new` and `publish-update` scopes |
+| Maven Central | `PUBLISH_MAVEN=true` | `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY`, `MAVEN_GPG_PASSPHRASE` | Verify the namespace, create a signing key and a user token: see [listings](listings/maven-central.md) |
 | Homebrew | `HOMEBREW_TAP=acme/homebrew-tap` | `HOMEBREW_TAP_TOKEN` | Create the (public) tap repository. A fine-grained token with contents write access to it |
 | Setup action | `SETUP_ACTION_REPO=acme/setup-loadline` | `SETUP_ACTION_TOKEN` | Create the (public) repository. A fine-grained token with contents write access to it. After the first release, list it: see [listings](listings/github-marketplace.md) |
 | Docker Hub | `DOCKERHUB_IMAGE=acme/loadline` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | Create the repository and an access token |
@@ -151,7 +153,8 @@ needs a token.
 - crates.io: for both crates, Settings > Trusted Publishing: the same.
 
 Then delete `NPM_TOKEN` and `CARGO_REGISTRY_TOKEN`. The workflow uses trusted
-publishing whenever the secret is absent.
+publishing whenever the secret is absent. Maven Central has no such thing:
+its token and the signing key stay.
 
 **Optional: a token for the release pull request.** A pull request opened by
 a workflow does not start other workflows. The release pull request workflow
@@ -192,6 +195,7 @@ What can be done:
 | ghcr.io | Point `latest` back: `docker buildx imagetools create -t ghcr.io/acme/loadline:latest ghcr.io/acme/loadline:<good version>` |
 | npm | `npm deprecate @acme/node@<version> "reason"` (and for the platform packages). It warns on install and stops being suggested |
 | crates.io | `cargo yank --version <version> loadline` and `loadline-core`. Existing lock files keep working; nothing new resolves to it |
+| Maven Central | Nothing can be withdrawn or marked there. Say so in the release notes, and release the fix |
 | Homebrew | Revert the commit in the tap |
 
 Then release a fixed patch version the normal way.
@@ -202,17 +206,18 @@ A security problem in a release is handled under [SECURITY.md](../SECURITY.md).
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `ci.yml` | pull requests, `main`, merge queue | Lint, tests on Linux x64, Linux arm64 and macOS, the SDK on Node 18, 20, 22 and 24, the oldest supported Rust, a run under container limits, the two real overload demos, and a dry run of the release packaging. `CI` is the one check to require |
+| `ci.yml` | pull requests, `main`, merge queue | Lint, tests on Linux x64, Linux arm64 and macOS, the Node SDK on Node 18, 20, 22 and 24, the JVM SDK on Java 17, 21 and 25 and with Spring Boot 3 and 4, the oldest supported Rust, a run under container limits, the two real overload demos, and a dry run of the release packaging. `CI` is the one check to require |
 | `pr-title.yml` | pull requests | The title follows Conventional Commits |
 | `release-pr.yml` | `main`, by hand | Opens or updates the release pull request |
 | `release.yml` | `main`, by hand | Publishes a merged release; finishes an interrupted one |
 | `security.yml` | weekly, changes to dependencies or workflows | Dependency advisories and licences (`cargo deny`), workflow audit (`zizmor`) |
-| `codeql.yml` | pull requests, `main`, weekly | Code scanning of the Rust, JavaScript and workflow code |
+| `codeql.yml` | pull requests, `main`, weekly | Code scanning of the Rust, JavaScript, Java and workflow code |
 | `scorecard.yml` | weekly, `main` | OpenSSF Scorecard (public repositories only) |
 | `pages.yml` | changes to `site/` | Publishes the landing page |
 
-Dependabot proposes updates of Rust dependencies and of the pinned GitHub
-Actions weekly, grouped, a week after each release at the earliest.
+Dependabot proposes updates of Rust dependencies, of what the JVM SDK is
+built and tested against, and of the pinned GitHub Actions weekly, grouped, a
+week after each release at the earliest.
 
 Every tool the workflows use is pinned in `mise.toml` and `mise.lock` and
 loaded with `mise`, so CI and a laptop run the same versions. Actions are

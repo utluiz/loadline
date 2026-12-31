@@ -184,7 +184,10 @@ are not smoothed away, and they are sticky (a level once reached is assumed to
 stay, because memory rarely comes back by itself). For Node, the heap reading
 is taken right after full garbage collections, against the real old-space
 limit, because that is the number that predicts `JavaScript heap out of
-memory`.
+memory`. For a JVM it is what the heap's memory pools still held after their
+last collection, against the maximum heap: a JVM fills its heap before it
+collects, so what is allocated at a given moment says nothing, and what
+survives says how close `OutOfMemoryError` is.
 
 ## Who is turned away
 

@@ -4,6 +4,8 @@ An SDK talks to the loadline agent over a Unix socket. The protocol is small on
 purpose: anything that can open a socket and write JSON can be an SDK. This
 page is everything needed to write one. The Node SDK in [`sdk/node`](../sdk/node)
 is the reference; its `lib/client.js` and `lib/core.js` are about 350 lines.
+The JVM SDK in [`sdk/java`](../sdk/java) is a second one, written from this
+page, for a runtime with threads instead of an event loop.
 
 Protocol version: **1**.
 
@@ -108,6 +110,14 @@ Per pool:
 | `cpu` | yes | CPUs in use by this process, in cores, all of its threads counted. Lets the agent tell the service's use of a shared machine from everybody else's, and is what a `--cpus` allowance is measured against |
 | `rss` | no | Resident memory, bytes |
 | `elu`, `gc` | yes | For a runtime that does its work on one thread: the share of the time that thread is not idle (event-loop utilization), and the share of time in garbage collection, `0..1`. `elu` less `gc` is the `main_thread` signal. A runtime whose work is spread over threads sends no `elu`, and its `gc` is only shown |
+| `threads` | no | Live threads. Sent by the JVM SDK; the agent does not read it yet |
+
+A runtime sends the fields it has. The JVM SDK, for one, has no event loop to
+report on: it sends `heap_used` (what the heap's memory pools held after
+their last collection), `heap_limit`, `gc`, `cpu`, `threads`, and `rss` on
+Linux. Where a runtime has a limit that the agent has no field for, the SDK
+can turn it into a `pressure` of its own, as the JVM SDK does with a thread
+count that the service has put a ceiling on.
 
 `gauges` (optional) are numbers to show next to loadline's own in status and
 metrics, such as the depth of the queue a consumer reads from. They do not

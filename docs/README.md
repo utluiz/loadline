@@ -9,6 +9,7 @@
 | [Operations](operations.md) | Reading the status, "why did it do that", logs, signals, upgrades |
 | [Limitations](limitations.md) | What it cannot see coming, what it does not handle, what is not built yet |
 | [Node SDK](../sdk/node/README.md) | HTTP servers, consumers, pools, your own signals |
+| [JVM SDK](../sdk/java/README.md) | Spring Boot with no code, servlet filter, thread pools, consumers, heap, garbage collection and thread signals |
 | [SDK protocol](protocol.md) | Everything needed to write an SDK for another runtime |
 | [Releasing](releasing.md) | How a release is made, the one-time setup, recovering from a failed one |
 | [Listings](listings/README.md) | What each registry and marketplace shows, and the text and pictures for them |

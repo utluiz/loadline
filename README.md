@@ -97,6 +97,18 @@ npm install @loadline/node
 node --require @loadline/node/register server.js
 ```
 
+**Or add the dependency** to a Spring Boot service, with no code: loadline
+then sees the JVM's heap after collection, its garbage collection and its
+threads. [JVM SDK](sdk/java/README.md).
+
+```xml
+<dependency>
+  <groupId>io.github.utluiz</groupId>
+  <artifactId>loadline</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
 **Or run it next to a service** you cannot touch.
 
 ```bash
@@ -124,6 +136,7 @@ would have made, with its reason.
 | Shell | `curl -fsSL https://raw.githubusercontent.com/utluiz/loadline/main/install.sh \| sh` |
 | Homebrew | `brew install utluiz/tap/loadline` |
 | npm | `npm install @loadline/node` (the SDK and the binary; `npx loadline`) |
+| Maven | `io.github.utluiz:loadline` (the JVM SDK; the binary comes from one of the other rows) |
 | Container | `COPY --from=ghcr.io/utluiz/loadline:0.1 /loadline /usr/local/bin/loadline` |
 | Cargo | `cargo install loadline --locked`, or `cargo binstall loadline` |
 | GitHub Actions | `uses: utluiz/loadline/packaging/setup-action@v0.1.0` |
@@ -209,6 +222,7 @@ Everything else is optional: [configuration](docs/configuration.md).
 | [Configuration](docs/configuration.md) | Every option |
 | [Operations](docs/operations.md) | Reading the status, "why did it do that", logs, signals |
 | [Node SDK](sdk/node/README.md) | HTTP servers, consumers, pools, custom signals |
+| [JVM SDK](sdk/java/README.md) | Spring Boot with no code, servlet filter, thread pools, consumers, the JVM's own signals |
 | [SDK protocol](docs/protocol.md) | For writing an SDK in another language |
 | [Sample consumers](examples/consumers/README.md) | Two endless consumers to run and watch: one bound by its event loop, one by CPU |
 | [Limitations](docs/limitations.md) | What it does not do |
@@ -222,9 +236,9 @@ overloads on every change, and the numbers above are from real runs; it has
 not yet run for years in anyone's production. Start with `--observe-only`,
 read what it says, and tell us what you find.
 
-SDKs exist for Node.js. Services in other languages are protected through the
-proxy, which needs no SDK; the [protocol](docs/protocol.md) for writing one is
-small, and the JVM and Go are next.
+SDKs exist for Node.js and the JVM. Services in other languages are protected
+through the proxy, which needs no SDK; the [protocol](docs/protocol.md) for
+writing one is small, and Go is next.
 
 ## Contributing
 

@@ -44,7 +44,8 @@ In scope:
 
 - The agent: the `loadline` binary, built from `crates/loadline` and `crates/loadline-core`.
 - The Node.js SDK (`sdk/node`, npm package `@loadline/node`).
-- Release artifacts: the archives and checksums on GitHub releases, the container image, the npm packages.
+- The JVM SDK (`sdk/java`, Maven artifact `io.github.utluiz:loadline`).
+- Release artifacts: the archives and checksums on GitHub releases, the container image, the npm packages, the Maven artifact.
 - The build and release workflows under `.github/workflows`.
 
 Not vulnerabilities:
@@ -93,5 +94,7 @@ gh attestation verify oci://ghcr.io/utluiz/loadline:<version> --repo utluiz/load
 ```
 
 The npm packages are published with provenance when the repository is public. `npm audit signatures` checks it for the packages installed in a project.
+
+The JVM SDK on Maven Central is signed with the project's OpenPGP key; the `.asc` file next to each file is its signature.
 
 More detail is in [docs/compliance/supply-chain.md](docs/compliance/supply-chain.md).

@@ -11,6 +11,7 @@ is typed the same way everywhere.
 | GitHub releases | [github.md](github.md#releases) | `CHANGELOG.md` through `scripts/release-notes.sh` |
 | npm | [npm.md](npm.md) | `sdk/node/package.json`, `sdk/node/README.md` |
 | crates.io and docs.rs | [crates-io.md](crates-io.md) | `Cargo.toml`, `README.md`, `crates/loadline-core/README.md` |
+| Maven Central | [maven-central.md](maven-central.md) | `sdk/java/pom.xml` |
 | ghcr.io, Docker Hub | [container.md](container.md) | labels in `Dockerfile`; a description you paste once on Docker Hub |
 | Homebrew tap | [homebrew.md](homebrew.md) | `scripts/homebrew-formula.sh` |
 | GitHub Marketplace | [github-marketplace.md](github-marketplace.md) | `packaging/setup-action/action.yml` and its `README.md`; a form you fill in once |

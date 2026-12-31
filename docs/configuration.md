@@ -45,7 +45,8 @@ loadline lowers the limit when one of these says the node is at its line:
 | `memory` | cgroup, or the host | close to the memory limit, and rising |
 | `cpu_stall`, `memory_stall` | Linux pressure stall information | processes are waiting for CPU, or for memory to be reclaimed |
 | `event_loop_delay` | Node SDK | the event loop runs 75 / 150 / 500 ms late (by profile) |
-| `heap` | Node SDK | 85% of the heap limit is still in use after a full collection (88% for `throughput`) |
+| `heap` | Node SDK, JVM SDK | 85% of the heap limit is still in use after a full collection (88% for `throughput`) |
+| `threads` | JVM SDK, when given `loadline.max-threads` | the number of live threads in the JVM reaches that ceiling |
 | your own | `loadline.pressure(name, value)` | `value` reaches 1 |
 
 `--ignore-signal NAME` (repeatable) takes a resource signal out of the
@@ -133,3 +134,19 @@ speak HTTP/2; put it behind whatever does.
 | `LOADLINE_PROFILE` | Profile, when the SDK starts its own agent |
 | `LOADLINE_BIN` | Path of the `loadline` binary, instead of the one that came with the package |
 | `NODE_DEBUG=loadline` | Log connection events to stderr |
+
+## Environment variables read by the JVM SDK
+
+A Spring Boot service can set the same things as properties
+(`loadline.enabled`, `loadline.http.enabled` and so on): see the
+[SDK's README](../sdk/java/README.md).
+
+| Variable | |
+|---|---|
+| `LOADLINE_SOCKET` | Where the agent is. Set by `loadline run` |
+| `LOADLINE_DISABLED=1` | Do nothing at all |
+| `LOADLINE_HTTP=off` | Do not add the filter that limits HTTP in a Spring Boot service |
+| `LOADLINE_PROFILE` | Profile, when the SDK starts its own agent |
+| `LOADLINE_BIN` | Path of the `loadline` binary, when it is not on the `PATH` |
+| `LOADLINE_MAX_THREADS` | The number of live threads the JVM must stay under. Without it the thread count is reported and not acted on |
+| `LOADLINE_DEBUG=1` | Log connection events to stderr |

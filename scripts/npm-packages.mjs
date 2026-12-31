@@ -41,6 +41,15 @@ for (const platform of PLATFORMS) {
   if (wanted[name] !== version) fail(`sdk/node/package.json asks for ${name}@${wanted[name]}, expected ${version}`);
 }
 if (Object.keys(wanted).length !== PLATFORMS.length) fail('sdk/node/package.json lists a platform this script does not build');
+// The JVM SDK is released under the same version, and so is every place that names it.
+const artifact = /<artifactId>loadline(?:-example-spring-boot)?<\/artifactId>\s*<version>([^<]+)<\/version>/g;
+for (const file of ['sdk/java/pom.xml', 'examples/spring-boot/pom.xml', 'sdk/java/README.md', 'README.md', 'docs/deployment.md']) {
+  const named = [...readFileSync(join(root, file), 'utf8').matchAll(artifact)].map((match) => match[1]);
+  if (named.length === 0) fail(`${file} does not name a version of the JVM SDK`);
+  for (const other of named) {
+    if (other !== version) fail(`${file} is at ${other}, sdk/node/package.json at ${version}`);
+  }
+}
 if (sdk.private) fail('sdk/node/package.json is marked private');
 if (sdk.scripts && Object.keys(sdk.scripts).some((s) => /install/.test(s))) fail('the SDK must not run anything at install time');
 

@@ -42,6 +42,7 @@ mise asks you to trust the repository's `mise.toml` the first time. Development 
 | `crates/loadline-core` | The control algorithm: the concurrency limiter (`limiter.rs`), pressure signals (`pressure.rs`), worker sizing (`workers.rs`), statistics (`stats.rs`) and the simulator (`sim.rs`). No I/O and no dependencies |
 | `crates/loadline` | The agent and its command line, the `loadline` binary: reverse proxy (`proxy.rs`), worker supervisor (`supervisor.rs`), SDK socket (`ipc.rs`), admission pools (`pool.rs`), control loop (`state.rs`), status and metrics (`admin.rs`), CPU and memory readings (`sysmon.rs`) |
 | `sdk/node` | The Node.js SDK, `@loadline/node`. No runtime dependencies. Tests are in `sdk/node/test` |
+| `sdk/java` | The JVM SDK, `io.github.utluiz:loadline`, built with Maven. No runtime dependencies; the servlet API and Spring Boot are compiled against and not required. Tests are in `sdk/java/src/test` |
 | `examples` | A sample service, a load generator and the comparison behind `mise run demo` |
 | `scripts` | Scripts behind the mise tasks |
 | `docs` | Documentation, including the compliance pack in `docs/compliance` |
@@ -53,6 +54,7 @@ A change in behaviour comes with a test that fails without it.
 
 - **Rust.** Unit tests sit at the bottom of the file they test, in `#[cfg(test)] mod tests`. Tests of the agent that need the runtime use `#[tokio::test]`, and `Config::for_tests()` gives them a configuration to start from. Tests are named after the behaviour they pin down, for example `turns_requests_away_beyond_the_limit`.
 - **Node SDK.** Tests use the built-in `node:test` runner and live in `sdk/node/test/*.test.js`. Shared helpers are in `helpers.js`. `e2e.test.js` runs against the real binary, which is why `mise run test:sdk` builds it first.
+- **JVM SDK.** Tests use JUnit and live in `sdk/java/src/test/java/loadline`. `FakeAgent.java` plays the agent on a Unix socket, `FilterTest` and `SpringApplicationTest` run an embedded Tomcat and a real Spring Boot application, and `EndToEndTest` runs against the real binary, which is why `mise run test:java` builds it first. A single class: `mise exec -- mvn -f sdk/java/pom.xml test -Dtest=PoolTest`.
 - Tests use loopback addresses and temp directories only, never the outside network.
 
 ### Changes to the control algorithm

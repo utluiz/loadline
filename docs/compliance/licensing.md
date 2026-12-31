@@ -10,14 +10,15 @@ The same licence covers everything the project publishes:
 - the `loadline` binary in the release archives and in the container image
 - the Node.js SDK, npm package `@loadline/node`
 - the npm platform packages, which contain the same binary as the release archives, under the same licence
+- the JVM SDK, Maven artifact `io.github.utluiz:loadline`
 
-The Cargo manifests and the SDK's `package.json` declare `MIT` as their SPDX licence, and every published package carries the `LICENSE` file: the release archives, the container image (under `/licenses`), each npm package and each crate.
+The Cargo manifests, the Node.js SDK's `package.json` and the JVM SDK's `pom.xml` declare `MIT` as their SPDX licence, and every published package carries the `LICENSE` file: the release archives, the container image (under `/licenses`), each npm package, each crate and the JVM SDK's jar (under `META-INF`).
 
 Contributions are accepted under the same terms. There is no contributor licence agreement. See [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Third-party licences
 
-The agent depends on a small set of Rust crates (tokio, hyper, serde, clap, libc and what they depend on). The Node.js SDK has no runtime dependencies.
+The agent depends on a small set of Rust crates (tokio, hyper, serde, clap, libc and what they depend on). The Node.js SDK has no runtime dependencies. Neither has the JVM SDK: the servlet API and Spring Boot are used when the service brings them, are not part of the jar and are not pulled in by it, and its build fails if a dependency is added that would be. What it is compiled and tested against is under Apache-2.0, EPL-2.0 or MIT, and none of it is distributed. The one published file with third-party content is the SDK's Javadoc jar: the JDK's `javadoc` tool, which generates it, adds its own stylesheet and scripts (GPL-2.0 with the Classpath exception) and jQuery and jQuery UI (MIT) for the search box, and puts their licence texts in the jar's `legal` directory.
 
 Every crate in the dependency tree is available under MIT or Apache-2.0. Most offer both, and loadline uses those under MIT. One crate, sync_wrapper, is offered under Apache-2.0 only. One crate that is used only at build time, unicode-ident, additionally carries Unicode-3.0 for the Unicode data it embeds. No dependency is under a copyleft licence, and none places a condition on the licence of the program that uses it, so all of them can be part of an MIT-licensed binary.
 

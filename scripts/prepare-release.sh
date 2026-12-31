@@ -69,6 +69,22 @@ VERSION="$version" node -e '
   fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
 '
 
+# Maven: the JVM SDK, the example built on it, and the version the documentation tells people to ask for.
+# shellcheck disable=SC2016
+VERSION="$version" node -e '
+  const fs = require("node:fs");
+  const artifact = /(<artifactId>loadline(?:-example-spring-boot)?<\/artifactId>\s*<version>)[^<]+/g;
+  const gradle = /(:loadline:)\d[^"\x27\s)]*/g;
+  for (const file of ["sdk/java/pom.xml", "examples/spring-boot/pom.xml", "sdk/java/README.md", "README.md", "docs/deployment.md"]) {
+    const before = fs.readFileSync(file, "utf8");
+    if (!before.match(artifact)) {
+      console.error(`prepare-release: could not find the version to set in ${file}`);
+      process.exit(1);
+    }
+    fs.writeFileSync(file, before.replace(artifact, `$1${process.env.VERSION}`).replace(gradle, `$1${process.env.VERSION}`));
+  }
+'
+
 # Changelog: everything since the last release, under the new version.
 if grep -q "^## \[$version\]" CHANGELOG.md; then
   echo "CHANGELOG.md already has $version"

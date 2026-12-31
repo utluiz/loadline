@@ -48,7 +48,9 @@ All of it is gone when the process exits, except for what the next section lists
 
 The Node.js SDK reports to the agent over a Unix domain socket on the same host, a few times a second: its process id, the Node.js version, the pools it declared, counts of work done and turned away, a sample of latencies in milliseconds, the runtime figures above, and the gauges and pressure values the service registered. It sends no request content: no URLs, no headers, no bodies.
 
-Inside the service's process the SDK looks at the `User-Agent` header and the request path to recognise health checks, and at the response `Content-Type` to recognise event streams. These stay in the process.
+The JVM SDK sends the same over the same kind of socket, with the Java version in place of the Node.js one and the JVM's own figures: heap in use after collection and its maximum, time in garbage collection, the number of live threads, CPU, and on Linux its resident memory, which it reads from `/proc/self/status`. It opens no network connection and writes no file.
+
+Inside the service's process the SDKs look at the `User-Agent` header and the request path to recognise health checks, and at the response `Content-Type` to recognise event streams. These stay in the process.
 
 ### Names chosen by the service
 

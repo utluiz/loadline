@@ -17,6 +17,23 @@ updates:
       rust:
         patterns: ["*"]
 
+  # The JVM SDK has no dependencies of its own. These are what it is compiled
+  # and tested against, and what the example uses: nothing a user receives,
+  # so the changelog leaves them out.
+  - package-ecosystem: maven
+    directories:
+      - /sdk/java
+      - /examples/spring-boot
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "test(deps)"
+    groups:
+      java:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directories:
       - /

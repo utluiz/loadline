@@ -104,6 +104,24 @@ when the service exits. It gates every HTTP server in the process and
 instruments the consumer libraries it knows. Details and the API for
 everything else are in the [SDK's README](../sdk/node/README.md).
 
+For a JVM service, the SDK is a dependency with nothing in it but itself:
+
+```xml
+<dependency>
+  <groupId>io.github.utluiz</groupId>
+  <artifactId>loadline</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+A Spring Boot service needs no code: HTTP is limited by a servlet filter that
+the SDK adds, and the JVM reports its heap after collection, its garbage
+collection and its threads. The SDK starts an agent when it finds the
+`loadline` binary on the `PATH` (in a container: the `COPY` line under
+[In a container](#in-a-container)), and does nothing when it does not.
+Details, servlet containers without Spring, thread pools and consumers are in
+the [JVM SDK's README](../sdk/java/README.md).
+
 Several processes on one machine can share an agent: start it once with
 `loadline agent --socket /run/loadline.sock`, and point each process at it
 with `LOADLINE_SOCKET`.

@@ -9,6 +9,7 @@
 #
 #   --npm                          publish the npm packages
 #   --crates                       publish the crates
+#   --maven                        publish the JVM SDK to Maven Central
 #   --homebrew-tap OWNER/REPO      update the formula in that tap
 #   --action-repo OWNER/REPO       copy the setup action to that repository
 #   --dockerhub NAMESPACE/IMAGE    also push the image to Docker Hub
@@ -25,6 +26,7 @@ cd "$(git rev-parse --show-toplevel)"
 apply=false
 npm=false
 crates=false
+maven=false
 site=false
 tap=""
 action=""
@@ -34,11 +36,12 @@ while [ $# -gt 0 ]; do
     --apply) apply=true ;;
     --npm) npm=true ;;
     --crates) crates=true ;;
+    --maven) maven=true ;;
     --site) site=true ;;
     --homebrew-tap) tap="${2:?--homebrew-tap needs OWNER/REPO}" && shift ;;
     --action-repo) action="${2:?--action-repo needs OWNER/REPO}" && shift ;;
     --dockerhub) dockerhub="${2:?--dockerhub needs NAMESPACE/IMAGE}" && shift ;;
-    -h | --help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' && exit 0 ;;
+    -h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' && exit 0 ;;
     *) echo "unknown option $1 (see --help)" >&2 && exit 2 ;;
   esac
   shift
@@ -120,6 +123,7 @@ echo "Release channels"
 set_variable() { call gh variable set "$1" --repo "$repo" --body "$2"; }
 if $npm; then set_variable PUBLISH_NPM true; fi
 if $crates; then set_variable PUBLISH_CRATES true; fi
+if $maven; then set_variable PUBLISH_MAVEN true; fi
 if [ -n "$tap" ]; then set_variable HOMEBREW_TAP "$tap"; fi
 if [ -n "$action" ]; then set_variable SETUP_ACTION_REPO "$action"; fi
 if [ -n "$dockerhub" ]; then set_variable DOCKERHUB_IMAGE "$dockerhub"; fi
@@ -127,7 +131,7 @@ if $site; then
   try gh api -X POST "repos/$repo/pages" -f build_type=workflow
   set_variable PUBLISH_SITE true
 fi
-if ! $npm && ! $crates && [ -z "$tap$action$dockerhub" ] && ! $site; then
+if ! $npm && ! $crates && ! $maven && [ -z "$tap$action$dockerhub" ] && ! $site; then
   echo "  none asked for: releases go to GitHub Releases and ghcr.io, which need nothing"
 fi
 

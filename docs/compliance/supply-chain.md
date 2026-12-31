@@ -6,8 +6,8 @@ How loadline releases are built, what goes into them, and how to check that an a
 
 - **Built by CI only.** The release workflow in `.github/workflows` builds every artifact on GitHub Actions, from the commit on the default branch that the release is tagged at. No release artifact is built or uploaded from a maintainer's machine.
 - **Pinned actions.** The workflows pin the GitHub Actions they use to a commit, so that a release does not pick up a changed action by itself.
-- **Pinned tools.** The Rust toolchain, Node.js and the build and lint tools are pinned in `mise.toml`, and `mise.lock` records the exact versions and checksums. CI and developers install them from the same files.
-- **Locked dependencies.** `Cargo.lock` is committed, and every build passes `--locked`, so a build fails instead of resolving a dependency version that was not reviewed.
+- **Pinned tools.** The Rust toolchain, Node.js, Java, Maven and the build and lint tools are pinned in `mise.toml`, and `mise.lock` records the exact versions and checksums (for Java and Maven the exact versions only: mise has no checksums for them). CI and developers install them from the same files.
+- **Locked dependencies.** `Cargo.lock` is committed, and every build passes `--locked`, so a build fails instead of resolving a dependency version that was not reviewed. The JVM SDK's `pom.xml` names an exact version of every build plugin and of everything it is compiled and tested against; none of those ends up in the jar.
 - **Static Linux binaries.** The Linux binaries are static musl builds and need nothing from the host's C library.
 
 ## What is published
@@ -15,6 +15,7 @@ How loadline releases are built, what goes into them, and how to check that an a
 - **GitHub release.** One archive per platform with the binary, `LICENSE` and `THIRD_PARTY_NOTICES.md`. A SHA-256 checksums file. An SBOM in CycloneDX JSON format.
 - **Container image.** Built from `scratch`: the same static binary and the licence files under `/licenses`. There is no shell, no package manager and no C library in it.
 - **npm packages.** The SDK, `@loadline/node`, and one platform package per operating system and CPU that contains the same binary. When the repository is public, the release workflow publishes them with provenance (npm does not accept provenance from a private repository). None of the packages has an install script: there is no `preinstall`, `install` or `postinstall`, and installing them runs no code.
+- **Maven artifact.** The JVM SDK, `io.github.utluiz:loadline`: one jar with no dependencies, its sources and its Javadoc. It does not contain the binary. Each file is signed with the project's OpenPGP key, as Maven Central requires. It has no build provenance attestation.
 
 ## Provenance
 
@@ -42,7 +43,13 @@ npm provenance, for the packages installed in a project:
 npm audit signatures
 ```
 
-A checksum shows that a download is intact. An attestation shows where it was built. Check the attestation when the origin matters.
+The signature of the Maven artifact, with the project's public key from a key server:
+
+```sh
+gpg --verify loadline-<version>.jar.asc loadline-<version>.jar
+```
+
+A checksum shows that a download is intact. An attestation shows where it was built. Check the attestation when the origin matters. The signature of the Maven artifact shows that it was published by whoever holds the project's key, which is the release workflow.
 
 ## Dependencies
 

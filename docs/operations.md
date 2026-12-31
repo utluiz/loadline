@@ -42,7 +42,9 @@ latency it was asked to keep. Line by line:
   away. `BY` says who enforces the limit: the proxy, or the SDK inside the
   service.
 - **WORKER**: the processes loadline started.
-- **SDK**: what each process reports about itself. `CPU` is the CPUs the
+- **SDK**: what each process reports about itself. A JVM has no event loop,
+  so those two columns stay empty for it; its `HEAP` is what was still in use
+  after a collection, as a share of the maximum heap. `CPU` is the CPUs the
   process uses, all of its threads counted: for Node that can be more than
   one, with the event loop only part of it.
 - **recent decisions**: every change of the limit that mattered, with its

@@ -14,7 +14,7 @@ The release binaries therefore contain no encryption functionality written or bu
 
 ## Release signatures and checksums
 
-Release artifacts come with SHA-256 checksums and with build provenance attestations, which are signatures. They are produced by GitHub's and npm's infrastructure when a release is built, and checked with `sha256sum`, `gh` and `npm`. None of that code is part of loadline or shipped in it.
+Release artifacts come with SHA-256 checksums and with build provenance attestations, which are signatures. They are produced by GitHub's and npm's infrastructure when a release is built, and checked with `sha256sum`, `gh` and `npm`. The JVM SDK's files on Maven Central are signed with OpenPGP by a build plugin in the release workflow, and checked with `gpg`. None of that code is part of loadline or shipped in it. The JVM SDK, like the Node.js SDK, contains no cryptography and uses none: it talks to the agent over a Unix socket on the same host.
 
 ## Classification
 

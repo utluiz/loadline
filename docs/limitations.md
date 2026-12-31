@@ -81,10 +81,18 @@ A dependency's rate limit, a connection pool, a lock. Report it yourself with
 
 ## Not built yet
 
-- SDKs for other runtimes. The [protocol](protocol.md) is small, and the JVM
-  (thread pools, heap after collection) and Go (goroutines, `GOMEMLIMIT`) are
-  the obvious next ones. Until then such services get the proxy and the
-  node-level signals, which need no SDK.
+- SDKs for other runtimes than Node.js and the JVM. The
+  [protocol](protocol.md) is small, and Go (goroutines, `GOMEMLIMIT`) is the
+  obvious next one. Until then such services get the proxy and the node-level
+  signals, which need no SDK.
+- In the [JVM SDK](../sdk/java/README.md): reactive services. HTTP is limited
+  in the process by a servlet filter, so WebFlux on Netty gets the proxy, and
+  from the SDK only the JVM's readings and the pools. The thread count is
+  acted on only when the service says how many threads are too many
+  (`loadline.max-threads`): the agent does not read it by itself yet. Resident
+  memory is reported on Linux only. Message listeners (Kafka, JMS, SQS) are
+  not recognised by themselves; they take one line
+  (`loadline.consumer(handler)`).
 - An in-process brake for the heap cliff described above: holding new work
   inside the process the moment its heap is nearly full, without waiting for
   the next control window.
