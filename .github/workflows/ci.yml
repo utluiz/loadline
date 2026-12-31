@@ -70,14 +70,21 @@ jobs:
       matrix:
         # The version in mise.toml is covered by the test job.
         node: ["18", "20", "22"]
-    env:
-      MISE_NODE_VERSION: ${{ matrix.node }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Everything from mise.lock, as in every job. The Node of this row is
+      # the newest of its line, which no lockfile holds: it is installed on
+      # top, and takes the place of the one in mise.toml from there on.
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: Node ${{ matrix.node }}
+        run: mise install node
+        env:
+          MISE_NODE_VERSION: ${{ matrix.node }}
       - run: mise run test:sdk
+        env:
+          MISE_NODE_VERSION: ${{ matrix.node }}
 
   java:
     name: SDK on ${{ matrix.name }}
@@ -92,20 +99,26 @@ jobs:
           - { name: Java 17, java: temurin-17, maven-args: "", example: false }
           - { name: Java 17 with Spring Boot 3, java: temurin-17, maven-args: "-Dspring-boot.version=3.5.16", example: false }
           - { name: Java 25, java: temurin-25, maven-args: "", example: true }
-    env:
-      MISE_JAVA_VERSION: ${{ matrix.java }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # As for Node above: mise.lock first, then the Java of this row on top.
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: The JDK of this row (${{ matrix.java }})
+        run: mise install java
+        env:
+          MISE_JAVA_VERSION: ${{ matrix.java }}
       - run: mise run test:java
         env:
+          MISE_JAVA_VERSION: ${{ matrix.java }}
           # Maven reads its own arguments from here.
           MAVEN_ARGS: ${{ matrix.maven-args }}
       - name: The Spring Boot example builds against this SDK
         if: matrix.example
         run: mise run build:example
+        env:
+          MISE_JAVA_VERSION: ${{ matrix.java }}
 
   msrv:
     name: Oldest supported Rust

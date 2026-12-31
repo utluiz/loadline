@@ -7,10 +7,21 @@
 #
 # https://mise.jdx.dev
 
-min_version = "2025.1.0"
+# Older than `soft`, mise still works here and says so: it is the lockfile it
+# would write that CI turns down (see below).
+min_version = { hard = "2025.1.0", soft = "2026.12.22" }
 
 [settings]
-# Exact versions and checksums of what the ranges below resolved to.
+# Exact versions and checksums of what the ranges below resolved to, in
+# mise.lock. CI installs exactly that (`mise install --locked`) with the
+# newest mise, so after changing a tool here, write the lockfile again with
+# a mise that is not older than `soft` above. This covers every platform
+# already in the file:
+#
+#   mise lock
+#
+# An older mise leaves out what a locked install matches on, and every job
+# then stops at "is not in the lockfile".
 lockfile = true
 
 [tools]
@@ -32,8 +43,10 @@ typos = "1"
 zizmor = "1"
 "cargo:cargo-deny" = "0.18"
 
-# Pictures: SVG to PNG, for the places that do not take SVG.
-resvg = "0"
+# Pictures: SVG to PNG, for the places that do not take SVG. It is published
+# for these platforms only; elsewhere it is left out, and nothing but
+# scripts/render-assets.sh misses it.
+resvg = { version = "0", os = ["macos", "linux/x64"] }
 
 # Releases.
 gh = "2"
