@@ -21,7 +21,7 @@ pub fn parse_duration(s: &str) -> Result<Duration, String> {
         "h" => value * 3600.0,
         _ => return Err(format!("unknown duration unit `{unit}` in `{s}`")),
     };
-    Ok(Duration::from_secs_f64(seconds))
+    Duration::try_from_secs_f64(seconds).map_err(|_| format!("duration out of range `{s}`"))
 }
 
 /// File permissions in octal, as `chmod` takes them: `600`, `660`.
@@ -221,6 +221,7 @@ mod tests {
         assert_eq!(parse_duration("1.5s").unwrap(), Duration::from_millis(1500));
         assert_eq!(parse_duration("3").unwrap(), Duration::from_secs(3));
         assert_eq!(parse_duration("1m").unwrap(), Duration::from_secs(60));
+        assert!(parse_duration("999999999999999999999999h").is_err());
         assert!(parse_duration("fast").is_err());
         assert!(parse_duration("3 parsecs").is_err());
     }

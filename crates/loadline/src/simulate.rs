@@ -53,21 +53,22 @@ pub fn compare(name: &str, profile: Profile, seed: Option<u64>, every: f64) -> R
     let every = every.max(protected.cfg.window_s);
     let mut t = 0.0;
     while t < end - 1e-6 {
-        let (a, b) = (without.between(t, t + every), with.between(t, t + every));
+        let to = (t + every).min(end);
+        let (a, b) = (without.between(t, to), with.between(t, to));
         out.push_str(&format!(
             "{:>4.0}s {:>8.0} | {:>8.0} {:>8.0} {:>8} | {:>8.0} {:>8.0} {:>8.0} {:>8} {:>8}\n",
-            t + every,
-            b.offered as f64 / every,
+            to,
+            b.offered as f64 / b.seconds,
             a.goodput(),
             a.latency_ms,
             a.max_inflight,
             b.goodput(),
-            b.shed as f64 / every,
+            b.shed as f64 / b.seconds,
             b.latency_ms,
             b.max_inflight,
-            limit(&with, t, t + every),
+            limit(&with, t, to),
         ));
-        t += every;
+        t = to;
     }
 
     let (a, b) = (without.total(), with.total());
@@ -91,6 +92,13 @@ pub fn compare(name: &str, profile: Profile, seed: Option<u64>, every: f64) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_row_uses_the_duration_actually_simulated() {
+        let full = compare("overload", Profile::Balanced, None, 120.0).unwrap();
+        let oversize = compare("overload", Profile::Balanced, None, 150.0).unwrap();
+        assert_eq!(full, oversize);
+    }
 
     #[test]
     fn renders_a_comparison() {

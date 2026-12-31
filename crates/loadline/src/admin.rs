@@ -256,6 +256,9 @@ pub fn render_status(s: &Value) -> String {
         uptime % 60,
         num(&s["load_factor"], ""),
     ));
+    if s["draining"].as_bool() == Some(true) {
+        out.push_str("DRAINING  New proxy requests are no longer accepted.\n");
+    }
     let node = &s["node"];
     out.push_str(&format!(
         "node: {} cpus, cpu {}, memory {}",
@@ -436,6 +439,7 @@ mod tests {
         assert_eq!(route(&s, "/metrics").status(), StatusCode::OK);
         assert_eq!(route(&s, "/nope").status(), StatusCode::NOT_FOUND);
         s.draining.store(true, Ordering::Relaxed);
+        assert!(render_status(&s.status()).contains("DRAINING"));
         assert_eq!(route(&s, "/health").status(), StatusCode::SERVICE_UNAVAILABLE);
     }
 }

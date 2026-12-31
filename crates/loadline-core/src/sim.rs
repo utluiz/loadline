@@ -336,7 +336,9 @@ pub fn run(s: &Scenario) -> Outcome {
         area += jobs.len() as f64 * dt;
 
         if (step + 1) % per_window == 0 {
-            let now = t + dt;
+            // Compute each boundary directly. Adding dt to a rounded time
+            // can put the final tick just beyond a requested reporting range.
+            let now = (step + 1) as f64 * dt;
             let p99 = {
                 latencies.sort_unstable_by(|a, b| a.total_cmp(b));
                 percentile_sorted(&latencies, 0.99).unwrap_or(0.0)
