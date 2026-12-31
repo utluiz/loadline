@@ -32,6 +32,21 @@ pub fn parse_mode(s: &str) -> Result<u32, String> {
     }
 }
 
+/// Parses a number of CPUs: `1`, `0.5`, or `500m` as Kubernetes writes it.
+pub fn parse_cpus(s: &str) -> Result<f64, String> {
+    let s = s.trim();
+    let value = match s.strip_suffix('m') {
+        Some(milli) => milli.parse::<f64>().map(|v| v / 1000.0),
+        None => s.parse::<f64>(),
+    }
+    .map_err(|_| format!("invalid number of CPUs `{s}`"))?;
+    if value.is_finite() && value > 0.0 {
+        Ok(value)
+    } else {
+        Err(format!("the number of CPUs must be above zero, not `{s}`"))
+    }
+}
+
 /// Parses `512MiB`, `1GiB`, `500MB`, `2g`, or a plain number of bytes.
 pub fn parse_bytes(s: &str) -> Result<u64, String> {
     let s = s.trim();
@@ -101,6 +116,12 @@ pub struct Config {
     pub min_concurrency: u32,
     pub max_concurrency: Option<u32>,
     pub initial_concurrency: Option<u32>,
+    /// CPUs the service may use, when that is not what the cgroup or the
+    /// machine says.
+    pub cpus: Option<f64>,
+    /// The workers run a runtime whose work passes through one thread
+    /// (Node, Python, Ruby): each is full when that thread is.
+    pub single_threaded: bool,
     pub latency_target: Option<Duration>,
     pub window: Duration,
     /// Measure and report, never throttle.
@@ -162,6 +183,8 @@ impl Config {
             min_concurrency: 1,
             max_concurrency: None,
             initial_concurrency: None,
+            cpus: None,
+            single_threaded: false,
             latency_target: None,
             window: Duration::from_millis(50),
             observe_only: false,

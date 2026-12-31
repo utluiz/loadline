@@ -76,6 +76,9 @@ pub struct Worker {
     pub rss: AtomicU64,
     /// CPU in use, in thousandths of a core.
     pub cpu_milli: AtomicU32,
+    /// CPU its main thread uses, in thousandths of a core. `u32::MAX` where
+    /// the platform does not tell threads apart.
+    pub main_cpu_milli: AtomicU32,
     /// Asks the worker's task to stop the process and not start it again.
     pub retire: tokio::sync::Notify,
     pub retired: AtomicBool,
@@ -270,9 +273,14 @@ impl Shared {
                 (ours / (ours + free)).clamp(0.0, 1.0) * dominance
             })
         };
-        let cpu = match (sys.cpu, sys.cpu_scoped, own) {
-            (Some(cpu), true, _) => Some(cpu),
-            (Some(cpu), false, Some((ours, _))) => share(ours, sys.cpus * cpu, sys.cpus),
+        let cpu = match (self.cfg.cpus, sys.cpu, sys.cpu_scoped, own) {
+            // The service was given an allowance of its own (`--cpus`): what
+            // its processes use out of that, whatever else the machine does.
+            // Nothing enforces it, so the reading can pass 1.
+            (Some(allowed), _, _, Some((ours, _))) => Some((ours / allowed).clamp(0.0, 2.0)),
+            (Some(_), ..) => None,
+            (None, Some(cpu), true, _) => Some(cpu),
+            (None, Some(cpu), false, Some((ours, _))) => share(ours, sys.cpus * cpu, sys.cpus),
             _ => None,
         };
         let memory = match (sys.memory, sys.memory_scoped, own) {
@@ -289,6 +297,7 @@ impl Shared {
             Signals { cpu, memory, cpu_stall: sys.cpu_stall, memory_stall: sys.memory_stall, ..Default::default() };
         let clients = self.clients.lock().unwrap();
         let (mut eld, mut elu, mut n) = (0.0, 0.0, 0.0);
+        let (mut busy, mut busy_n) = (0.0, 0.0);
         let mut custom: BTreeMap<String, f64> = BTreeMap::new();
         for c in clients.values() {
             for (name, v) in &c.pressure {
@@ -298,6 +307,15 @@ impl Shared {
             let Some((at, r)) = &c.report else { continue };
             if at.elapsed() > STALE {
                 continue;
+            }
+            if let Some(v) = r.elu {
+                // What the loop spends on work. Collector time is taken out:
+                // V8 fills an idle loop with it, which says nothing about how
+                // much more work the loop could take.
+                let work = (v - r.gc.unwrap_or(0.0)).clamp(0.0, 1.0);
+                let weight = work.clamp(0.01, 1.0);
+                busy += work * weight;
+                busy_n += weight;
             }
             if let Some(v) = r.eld_p99_ms {
                 // Weighted by how busy each loop is: an idle helper process
@@ -324,10 +342,30 @@ impl Shared {
             s.event_loop_delay_ms = Some(eld / n);
             s.event_loop_util = Some(elu / n);
         }
+        drop(clients);
+        if busy_n == 0.0 && self.cfg.single_threaded {
+            // No SDK in the workers: the operating system's reading of each
+            // worker's main thread, where it has one.
+            for w in self.workers.read().unwrap().iter() {
+                let milli = w.main_cpu_milli.load(Ordering::Relaxed);
+                if milli != u32::MAX && w.state() != WorkerState::Stopped {
+                    let work = (milli as f64 / 1000.0).clamp(0.0, 1.0);
+                    let weight = work.clamp(0.01, 1.0);
+                    busy += work * weight;
+                    busy_n += weight;
+                }
+            }
+        }
+        // The same weighting as the delay: the processes doing the work are
+        // the ones whose reading counts.
+        if busy_n > 0.0 {
+            s.main_thread = Some(busy / busy_n);
+        }
         s.custom = custom.into_iter().collect();
         for name in &self.cfg.ignore_signals {
             match name.as_str() {
                 "cpu" => s.cpu = None,
+                "main_thread" => s.main_thread = None,
                 "memory" => s.memory = None,
                 "cpu_stall" => s.cpu_stall = None,
                 "memory_stall" => s.memory_stall = None,
@@ -591,13 +629,22 @@ impl Shared {
             "uptime_s": self.started.elapsed().as_secs(),
             "load_factor": round(self.load_factor()),
             "node": {
-                "cpus": sys.cpus,
-                "cpu": sys.cpu.map(round),
+                "cpus": self.cfg.cpus.unwrap_or(sys.cpus),
+                "cpu": match self.cfg.cpus {
+                    Some(allowed) => self.own_usage().map(|(ours, _)| round(ours / allowed)),
+                    None => sys.cpu.map(round),
+                },
                 "memory": sys.memory.map(round),
                 "memory_limit_bytes": sys.memory_limit,
                 // Whose usage the readings describe: this service's own
                 // cgroup, or the whole machine it shares with others.
-                "cpu_scope": if sys.cpu_scoped { "cgroup" } else { "host" },
+                "cpu_scope": if self.cfg.cpus.is_some() {
+                    "allowance"
+                } else if sys.cpu_scoped {
+                    "cgroup"
+                } else {
+                    "host"
+                },
                 "memory_scope": if sys.memory_scoped { "cgroup" } else { "host" },
                 "cpu_stall": sys.cpu_stall.map(round),
                 "memory_stall": sys.memory_stall.map(round),
@@ -690,7 +737,7 @@ pub async fn control_loop(shared: Arc<Shared>) {
 pub async fn monitor_loop(shared: Arc<Shared>) {
     let mut monitor = crate::sysmon::Monitor::new();
     let mut tick = tokio::time::interval(Duration::from_secs(1));
-    let mut cpu_before: HashMap<u32, (Instant, f64)> = HashMap::new();
+    let mut cpu_before: HashMap<u32, (Instant, f64, Option<f64>)> = HashMap::new();
     loop {
         tick.tick().await;
         let mut sample = monitor.sample();
@@ -710,10 +757,13 @@ pub async fn monitor_loop(shared: Arc<Shared>) {
             let Some(p) = crate::sysmon::process(pid) else { continue };
             w.rss.store(p.rss, Ordering::Relaxed);
             let now = Instant::now();
-            if let Some((then, cpu)) = cpu_before.insert(pid, (now, p.cpu_s)) {
+            if let Some((then, cpu, main)) = cpu_before.insert(pid, (now, p.cpu_s, p.main_thread_s)) {
                 let dt = now.duration_since(then).as_secs_f64();
                 if dt > 0.0 {
                     w.cpu_milli.store(((p.cpu_s - cpu).max(0.0) / dt * 1000.0) as u32, Ordering::Relaxed);
+                    if let (Some(before), Some(after)) = (main, p.main_thread_s) {
+                        w.main_cpu_milli.store(((after - before).max(0.0) / dt * 1000.0) as u32, Ordering::Relaxed);
+                    }
                 }
             }
         }
@@ -734,6 +784,7 @@ mod tests {
             restarts: AtomicU32::new(0),
             rss: AtomicU64::new(rss),
             cpu_milli: AtomicU32::new(cpu_milli),
+            main_cpu_milli: AtomicU32::new(u32::MAX),
             retire: tokio::sync::Notify::new(),
             retired: AtomicBool::new(false),
         })
@@ -779,6 +830,87 @@ mod tests {
         // A reading from the service's own cgroup is all its own.
         shared.sys.lock().unwrap().cpu_scoped = true;
         assert_eq!(shared.signals().cpu, Some(0.95));
+    }
+
+    fn sdk(elu: f64, gc: f64) -> Client {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        Client {
+            pid: 1,
+            runtime: "node".into(),
+            tx,
+            pools: HashSet::new(),
+            sent: HashMap::new(),
+            report: Some((Instant::now(), RuntimeReport { elu: Some(elu), gc: Some(gc), ..Default::default() })),
+            pressure: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_single_threaded_process_is_measured_by_its_own_thread() {
+        // Twelve CPUs, one event loop: the machine reads idle while the
+        // process has nothing left.
+        let shared = Shared::new(Config::for_tests(), "agent");
+        *shared.sys.lock().unwrap() = SysSample { cpus: 12.0, cpu: Some(0.08), ..Default::default() };
+        shared.clients.lock().unwrap().insert(1, sdk(0.98, 0.01));
+        let s = shared.signals();
+        assert!((s.main_thread.unwrap() - 0.97).abs() < 1e-9, "main thread {:?}", s.main_thread);
+        let pressure = evaluate(&s, &Targets::for_profile(Profile::Latency));
+        assert!(pressure.value > 1.0 && pressure.source == "main_thread", "pressure {pressure:?}");
+
+        // A loop that the collector keeps busy has room for more work.
+        shared.clients.lock().unwrap().insert(1, sdk(1.0, 0.45));
+        let s = shared.signals();
+        assert!((s.main_thread.unwrap() - 0.55).abs() < 1e-9, "main thread {:?}", s.main_thread);
+        assert!(evaluate(&s, &Targets::for_profile(Profile::Latency)).value < 1.0);
+
+        // An idle helper process next to a busy one does not water it down.
+        shared.clients.lock().unwrap().insert(1, sdk(0.96, 0.0));
+        shared.clients.lock().unwrap().insert(2, sdk(0.0, 0.0));
+        assert!(shared.signals().main_thread.unwrap() > 0.94);
+    }
+
+    #[test]
+    fn workers_without_an_sdk_are_measured_by_what_the_system_says_of_their_main_thread() {
+        let mut cfg = Config::for_tests();
+        cfg.single_threaded = true;
+        let shared = Shared::new(cfg, "run");
+        let w = worker(1300, 1 << 30);
+        shared.workers.write().unwrap().push(w.clone());
+        // Where the platform does not tell threads apart, no claim is made.
+        assert_eq!(shared.signals().main_thread, None);
+        // 1.3 cores in all (the thread pool is busy too), 0.96 of one on the main thread.
+        w.main_cpu_milli.store(960, Ordering::Relaxed);
+        assert!((shared.signals().main_thread.unwrap() - 0.96).abs() < 1e-9);
+
+        // A runtime with many threads of its own is not judged by one of them.
+        let mut cfg = Config::for_tests();
+        cfg.single_threaded = false;
+        let threaded = Shared::new(cfg, "run");
+        threaded.workers.write().unwrap().push(w);
+        assert_eq!(threaded.signals().main_thread, None);
+    }
+
+    #[test]
+    fn a_cpu_allowance_is_what_the_service_is_measured_against() {
+        // One process told to stay within one CPU of a twelve-CPU machine
+        // that is otherwise idle: without the allowance it looks 8% busy.
+        let mut cfg = Config::for_tests();
+        cfg.cpus = Some(1.0);
+        let shared = Shared::new(cfg, "agent");
+        *shared.sys.lock().unwrap() = SysSample { cpus: 12.0, cpu: Some(0.08), ..Default::default() };
+        assert_eq!(shared.signals().cpu, None, "nothing is known about the service's own usage yet");
+
+        shared.workers.write().unwrap().push(worker(970, 1 << 30));
+        let s = shared.signals();
+        assert!((s.cpu.unwrap() - 0.97).abs() < 1e-9, "cpu {:?}", s.cpu);
+        let pressure = evaluate(&s, &Targets::for_profile(Profile::Latency));
+        assert!(pressure.value > 1.0 && pressure.source == "cpu", "pressure {pressure:?}");
+        assert_eq!(shared.status()["node"]["cpus"], 1.0);
+        assert_eq!(shared.status()["node"]["cpu_scope"], "allowance");
+
+        // Within the allowance there is nothing to act on.
+        shared.workers.read().unwrap()[0].cpu_milli.store(600, Ordering::Relaxed);
+        assert!(evaluate(&shared.signals(), &Targets::for_profile(Profile::Latency)).value < 1.0);
     }
 
     #[test]

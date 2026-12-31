@@ -256,6 +256,10 @@ fn handle(shared: &Arc<Shared>, id: u64, tx: &mpsc::UnboundedSender<String>, msg
                         r.eld_p99_ms = smooth(before.eld_p99_ms, r.eld_p99_ms);
                         r.elu = smooth(before.elu, r.elu);
                         r.gc = smooth(before.gc, r.gc);
+                        // A runtime's helper threads work in bursts: a
+                        // quarter of a second in which the collector ran on
+                        // three cores is not what the process uses.
+                        r.cpu = smooth(before.cpu, r.cpu);
                     }
                     c.report = Some((Instant::now(), r));
                 }

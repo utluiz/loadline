@@ -37,6 +37,9 @@ pub struct SysSample {
 pub struct ProcSample {
     pub cpu_s: f64,
     pub rss: u64,
+    /// CPU time of the busiest main thread among the processes counted, where
+    /// the platform tells threads apart (Linux).
+    pub main_thread_s: Option<f64>,
 }
 
 // ---------------------------------------------------------------------------
@@ -318,7 +321,11 @@ mod linux {
         let (ticks, page) = unsafe {
             (libc::sysconf(libc::_SC_CLK_TCK).max(1) as f64, libc::sysconf(libc::_SC_PAGESIZE).max(1) as u64)
         };
-        Some(ProcSample { cpu_s: (utime + stime) as f64 / ticks, rss: pages * page })
+        // A thread's file has the layout of the process's, with its own times.
+        let main_thread_s = read(format!("/proc/{pid}/task/{pid}/stat"))
+            .and_then(|s| parse_pid_stat(&s))
+            .map(|(utime, stime)| (utime + stime) as f64 / ticks);
+        Some(ProcSample { cpu_s: (utime + stime) as f64 / ticks, rss: pages * page, main_thread_s })
     }
 
     pub fn process_tree(pid: u32) -> Option<ProcSample> {
@@ -335,6 +342,11 @@ mod linux {
                 if let Some(s) = one(child) {
                     total.cpu_s += s.cpu_s;
                     total.rss += s.rss;
+                    // Behind a wrapper the worker is the busy one.
+                    total.main_thread_s = match (total.main_thread_s, s.main_thread_s) {
+                        (Some(a), Some(b)) => Some(a.max(b)),
+                        (a, b) => a.or(b),
+                    };
                 }
                 pending.push(child);
             }
@@ -427,6 +439,7 @@ mod mac {
             Some(ProcSample {
                 cpu_s: (info.ri_user_time + info.ri_system_time) as f64 * scale / 1e9,
                 rss: info.ri_resident_size,
+                main_thread_s: None,
             })
         }
     }

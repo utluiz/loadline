@@ -24,6 +24,10 @@ pub struct Signals {
     pub event_loop_delay_ms: Option<f64>,
     /// Event-loop utilization, `0..=1`.
     pub event_loop_util: Option<f64>,
+    /// Share of the time the one thread that all of a process's work passes
+    /// through is busy with that work: the event loop of a single-threaded
+    /// runtime, with garbage collection taken out. `0..=1`.
+    pub main_thread: Option<f64>,
     /// Share of the runtime's own heap limit in use (V8 heap, JVM heap), `0..=1`.
     pub heap: Option<f64>,
     /// Share of wall time spent in garbage collection, `0..=1`.
@@ -40,6 +44,7 @@ pub struct Targets {
     pub cpu_stall: f64,
     pub memory_stall: f64,
     pub event_loop_delay_ms: f64,
+    pub main_thread: f64,
     pub heap: f64,
 }
 
@@ -52,6 +57,7 @@ impl Targets {
                 cpu_stall: 0.25,
                 memory_stall: 0.10,
                 event_loop_delay_ms: 75.0,
+                main_thread: 0.90,
                 heap: 0.85,
             },
             Profile::Balanced => Self {
@@ -60,6 +66,7 @@ impl Targets {
                 cpu_stall: 0.40,
                 memory_stall: 0.15,
                 event_loop_delay_ms: 150.0,
+                main_thread: 0.95,
                 heap: 0.85,
             },
             // Workers are allowed to pin the CPU: utilization can never exceed
@@ -70,6 +77,7 @@ impl Targets {
                 cpu_stall: 0.60,
                 memory_stall: 0.20,
                 event_loop_delay_ms: 500.0,
+                main_thread: 1.0,
                 heap: 0.88,
             },
         }
@@ -85,21 +93,36 @@ pub struct Pressure {
     /// runtime keeps once it has it). Cutting again because it is still high
     /// would throttle the service for nothing; only a further rise counts.
     pub sticky: bool,
+    /// The one thread that all of a process's work passes through had no
+    /// idle time left. Such a reading is at the top of its range: it says
+    /// that the process is over, not by how much, so the cut it calls for is
+    /// a decisive one.
+    pub full: bool,
 }
 
 impl Pressure {
     pub fn none() -> Self {
-        Self { value: 0.0, source: String::new(), sticky: false }
+        Self { value: 0.0, source: String::new(), sticky: false, full: false }
     }
 
     pub fn new(value: f64, source: &str) -> Self {
-        Self { value, source: source.to_string(), sticky: false }
+        Self { value, source: source.to_string(), sticky: false, full: false }
     }
 
     pub fn sticky(value: f64, source: &str) -> Self {
-        Self { value, source: source.to_string(), sticky: true }
+        Self { value, source: source.to_string(), sticky: true, full: false }
+    }
+
+    /// The reading of a thread with no idle time left.
+    pub fn full(value: f64, source: &str) -> Self {
+        Self { value, source: source.to_string(), sticky: false, full: true }
     }
 }
+
+/// Share of the time a thread is busy from which it counts as having no idle
+/// time left. Readings are smoothed over about a second, so they approach 1
+/// and take a while to get there.
+const FULL: f64 = 0.97;
 
 /// Tells growth from level, for a reading that stays where load once pushed
 /// it.
@@ -190,23 +213,33 @@ pub fn evaluate(s: &Signals, t: &Targets) -> Pressure {
         }
     };
     // Utilization cannot exceed 1, so these top out just above 1.0 and only
-    // nudge the limit down. How far past saturation the node is shows up in
-    // latency and in the stall signals, which do the heavy lifting.
+    // nudge the limit down. For a service with many threads that is enough:
+    // how far past saturation the node is shows up in latency and in the
+    // stall signals, which do the heavy lifting.
     consider(s.cpu, "cpu", &|v| ratio(v, t.cpu));
     consider(s.memory, "memory", &|v| cliff(v, t.memory));
     consider(s.cpu_stall, "cpu_stall", &|v| ratio(v, t.cpu_stall));
     consider(s.memory_stall, "memory_stall", &|v| ratio(v, t.memory_stall));
     consider(s.event_loop_delay_ms, "event_loop_delay", &|v| ratio(v, t.event_loop_delay_ms));
-    // Event loop utilization and time spent collecting garbage are
-    // deliberately not here: they say how busy a runtime is, not whether
-    // work is suffering. V8 fills idle loop time with collector work when a
-    // process allocates heavily, and such a loop reads 100% busy at half its
-    // real capacity. What work feels is delay, and what kills the process is
-    // the heap limit; both are covered above.
+    // A process whose work all passes through one thread is full when that
+    // thread is, however many CPUs the machine has: the node-wide reading
+    // above never shows it. The raw event loop utilization is not used for
+    // this, and neither is time spent collecting garbage: V8 fills idle loop
+    // time with collector work when a process allocates heavily, and such a
+    // loop reads 100% busy at half its real capacity. The reading here has
+    // collector time taken out.
+    consider(s.main_thread, "main_thread", &|v| ratio(v, t.main_thread));
     consider(s.heap, "heap", &|v| cliff(v, t.heap));
     for (name, v) in &s.custom {
         consider(Some(*v), name, &|v| v);
     }
+    // A process whose work passes through one thread has nothing else to
+    // show how far over it is: once that thread has no idle time left,
+    // everything queues behind it and the reading stays at its ceiling.
+    // Judged with collector time left in: a loop with no idle time has none,
+    // whatever filled it.
+    let over = s.main_thread.is_some_and(|v| ratio(v, t.main_thread) > 1.0);
+    best.full = over && s.event_loop_util.or(s.main_thread).is_some_and(|v| v >= FULL);
     best
 }
 
@@ -240,6 +273,32 @@ mod tests {
     }
 
     #[test]
+    fn a_reading_at_its_ceiling_is_marked_as_such() {
+        let t = Targets::for_profile(Profile::Latency);
+        let busy = Signals { main_thread: Some(0.95), event_loop_util: Some(0.96), ..Default::default() };
+        let p = evaluate(&busy, &t);
+        assert_eq!((p.source.as_str(), p.full), ("main_thread", false));
+        // No idle time left, part of it spent collecting garbage.
+        let full = Signals { main_thread: Some(0.93), event_loop_util: Some(1.0), ..Default::default() };
+        let p = evaluate(&full, &t);
+        assert_eq!((p.source.as_str(), p.full), ("main_thread", true));
+        // Without a runtime's own reading, the thread's CPU time says it.
+        let thread = Signals { main_thread: Some(1.0), ..Default::default() };
+        assert!(evaluate(&thread, &t).full);
+        // It holds whichever reading happens to be the highest.
+        let both = Signals { cpu: Some(1.02), main_thread: Some(1.0), ..Default::default() };
+        let p = evaluate(&both, &t);
+        assert_eq!((p.source.as_str(), p.full), ("cpu", true));
+        // A node's CPU at its ceiling is not the same thing: with many
+        // threads, latency shows how far over the node is.
+        let cpu = Signals { cpu: Some(1.0), ..Default::default() };
+        assert!(!evaluate(&cpu, &t).full);
+        // Where a full thread is accepted, it calls for nothing.
+        let worker = Targets::for_profile(Profile::Throughput);
+        assert!(!evaluate(&thread, &worker).full);
+    }
+
+    #[test]
     fn a_climb_right_after_start_counts() {
         let mut r = Rising::new();
         assert_eq!(r.observe(0.0, 0.30), None);
@@ -254,6 +313,20 @@ mod tests {
         assert!(memory.sticky && memory.source == "memory");
         let heap = evaluate(&Signals { memory: Some(0.5), heap: Some(0.95), ..Default::default() }, &t);
         assert!(!heap.sticky && heap.source == "heap");
+    }
+
+    #[test]
+    fn a_full_main_thread_is_pressure_however_idle_the_machine_is() {
+        // One event loop at 97% on a machine that is 8% busy.
+        let s = Signals { cpu: Some(0.08), main_thread: Some(0.97), ..Default::default() };
+        let p = evaluate(&s, &Targets::for_profile(Profile::Latency));
+        assert_eq!(p.source, "main_thread");
+        assert!((p.value - 0.97 / 0.90).abs() < 1e-9);
+        // Under the line there is nothing to act on.
+        let calm = Signals { main_thread: Some(0.80), ..Default::default() };
+        assert!(evaluate(&calm, &Targets::for_profile(Profile::Latency)).value < 1.0);
+        // Background workers may keep their thread busy all the time.
+        assert!(evaluate(&s, &Targets::for_profile(Profile::Throughput)).value <= 1.0);
     }
 
     #[test]

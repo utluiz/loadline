@@ -384,6 +384,7 @@ mod tests {
             restarts: AtomicU32::new(0),
             rss: AtomicU64::new(0),
             cpu_milli: AtomicU32::new(0),
+            main_cpu_milli: AtomicU32::new(u32::MAX),
             retire: tokio::sync::Notify::new(),
             retired: AtomicBool::new(false),
         })

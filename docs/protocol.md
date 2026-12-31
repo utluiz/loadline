@@ -105,9 +105,9 @@ Per pool:
 |---|---|---|
 | `eld_p99_ms` | yes | For runtimes with an event loop: how late it runs, 99th percentile, ms |
 | `heap_used`, `heap_limit` | yes | Managed heap in use after a full collection, and the size at which the process dies |
-| `cpu` | yes | CPUs in use by this process, in cores. Lets the agent tell the service's use of a shared machine from everybody else's |
+| `cpu` | yes | CPUs in use by this process, in cores, all of its threads counted. Lets the agent tell the service's use of a shared machine from everybody else's, and is what a `--cpus` allowance is measured against |
 | `rss` | no | Resident memory, bytes |
-| `elu`, `gc` | no | Event-loop utilization and share of time in garbage collection, `0..1`. Shown in status |
+| `elu`, `gc` | yes | For a runtime that does its work on one thread: the share of the time that thread is not idle (event-loop utilization), and the share of time in garbage collection, `0..1`. `elu` less `gc` is the `main_thread` signal. A runtime whose work is spread over threads sends no `elu`, and its `gc` is only shown |
 
 `gauges` (optional) are numbers to show next to loadline's own in status and
 metrics, such as the depth of the queue a consumer reads from. They do not

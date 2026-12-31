@@ -9,30 +9,30 @@ loadline status --json     # the whole document, for scripts
 ```
 
 ```
-orders (run mode, latency profile)  up 0m16s  load factor 2.6
-node: 12.0 cpus, cpu 42%, memory 81%  pressure 0.2 (event_loop_delay)
+orders (run mode, latency profile)  up 0m16s  load factor 2.3
+node: 12.0 cpus, cpu 62%, memory 73%  pressure 0.8 (main_thread)
 
 POOL  LIMIT  IN FLIGHT  USED  PHASE   LATENCY  BASELINE  RATE/s  PEAK/s  SHED/s  BY
-http  11     10         93%   steady  34.7ms   27.1ms    278     278     479     proxy
+http  11     11         93%   steady  37.9ms   26.6ms    286     289     451     proxy
 
 WORKER  PID    PORT   STATE  IN FLIGHT  CPU  MEMORY  RESTARTS
-0       47764  62316  ready  5          0.7  297MiB  0
-1       47765  62317  ready  6          0.7  143MiB  0
+0       36447  64618  ready  5          0.7  444MiB  0
+1       36448  64619  ready  6          0.8  386MiB  0
 
-SDK           PID    POOLS  LOOP DELAY  LOOP BUSY  HEAP  GC   MEMORY
-node 24.24.0  47765  -      13.6ms      71%        0%    4%   143MiB
-node 24.24.0  47764  -      18.9ms      72%        0%    10%  309MiB
+SDK           PID    POOLS  LOOP DELAY  LOOP BUSY  CPU  HEAP  GC  MEMORY
+node 24.24.0  36447  -      21.4ms      73%        0.7  0%    3%  444MiB
+node 24.24.0  36448  -      18.6ms      75%        0.8  0%    4%  386MiB
 
 recent decisions
-    10s ago  [http] limit unlimited -> 27: latency 62.2ms over threshold 40.6ms (baseline 27.1ms)
-     8s ago  [http] limit 27 -> 12: latency 115.2ms over threshold 40.6ms (baseline 27.1ms)
-     6s ago  [http] limit 12 -> 8: latency 44.1ms over threshold 40.6ms (baseline 27.1ms)
+    10s ago  [http] limit unlimited -> 30: latency 76.2ms over threshold 39.9ms (baseline 26.6ms)
+     9s ago  [http] limit 30 -> 14: latency 98.2ms over threshold 39.9ms (baseline 26.6ms)
+     6s ago  [http] limit 14 -> 9: latency 41.3ms over threshold 39.9ms (baseline 26.6ms)
 ```
 
-This is a service being sent more than two and a half times what it can
-serve at the latency it was asked to keep. Line by line:
+This is a service being sent more than twice what it can serve at the
+latency it was asked to keep. Line by line:
 
-- **load factor 2.6**: demand over capacity. The number to scale on.
+- **load factor 2.3**: demand over capacity. The number to scale on.
 - **node**: the CPUs and memory the service is allowed, how much of them is
   in use, and the resource signal closest to its target (`pressure 1.0` is at
   the target).
@@ -42,7 +42,9 @@ serve at the latency it was asked to keep. Line by line:
   away. `BY` says who enforces the limit: the proxy, or the SDK inside the
   service.
 - **WORKER**: the processes loadline started.
-- **SDK**: what each process reports about itself.
+- **SDK**: what each process reports about itself. `CPU` is the CPUs the
+  process uses, all of its threads counted: for Node that can be more than
+  one, with the event loop only part of it.
 - **recent decisions**: every change of the limit that mattered, with its
   reason. This is the first place to look when asking "why did it do that".
 

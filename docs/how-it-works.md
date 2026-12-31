@@ -61,7 +61,8 @@ A limit appears when there is evidence that the node is past its line:
   being accepted than is being finished.
 - **Resource pressure.** A resource is at its target: the CPU the container is
   allowed, memory near its limit and still rising, processes stalled waiting
-  for CPU or memory (Linux pressure stall information), a Node event loop
+  for CPU or memory (Linux pressure stall information), the one thread of a
+  single-threaded process busy nearly all of the time, a Node event loop
   running late, a V8 heap still nearly full after a full collection, or a
   signal the application reports itself.
 - **A crash.** A worker died of resource exhaustion. The limit goes to below
@@ -124,11 +125,53 @@ processes use against what is left for them, discounted when other programs
 use more of the machine than the service does. If it cannot tell what the
 service itself uses, it does not use the signal.
 
+### One thread
+
+A Node process runs all of its JavaScript on one thread. When that thread has
+no idle time left the process is full, and nothing at the level of the node
+shows it: on an eight-core machine it reads as 12% CPU. So loadline reads the
+thread itself. The Node SDK reports how much of the time the event loop is
+busy, with garbage collection taken out (V8 collects in the loop's idle time,
+so a half-loaded loop that allocates a lot looks busy all of the time). For a
+single-threaded runtime that `loadline run` starts without an SDK, on Linux,
+the operating system's account of the main thread's CPU time is used instead.
+The line is 90% busy for `latency`, 95% for `balanced`.
+
+That is not the whole process, though. Node does other work on other threads:
+V8 compiles and collects there, and file, DNS and compression calls run on a
+thread pool. A consumer that makes HTTP requests can use a CPU and a quarter
+while its event loop is the bottleneck. The `cpu` signal covers that side: it
+counts every thread of the service's processes against what the service may
+use, which is the container's CPU limit or, without one, what `--cpus` says.
+Whichever line is reached first holds the limit.
+
+A thread that is busy all of the time is a reading at the top of its range:
+it looks the same with a tenth too much work as with ten times too much.
+Other resource signals lower the limit in proportion to how far over the line
+they are, which for this one would be a nudge every couple of seconds while
+the process stays unresponsive. So a full thread gets a decisive cut, to 70%
+of what is in flight, and half of what is left if it is still full a second
+later. Going too far costs a few seconds of growing back; not going far
+enough costs the service.
+
+For the same reason it takes more to conclude that a full thread is not the
+work's doing. That a reading stayed where it was after a cut is evidence only
+if it could have moved, and this one cannot until the cut reaches what the
+thread carries. So the question is asked after the limit is down to less
+than a third, not after the first quarter is gone. A thread that lost half
+its CPU to something else on the machine looks just like this, and is the
+work's doing all the same: the same work now fills it.
+
 ### Growing back
 
-When the evidence is gone, the limit grows: up to 30% a second, scaled by how
-much room the resource signals show, and only while the work actually uses
-the limit. It stops growing as soon as latency or pressure says so. A node
+When the evidence is gone, the limit grows: up to 30% a second, and only
+while the work actually uses the limit. Growth slows as a resource signal
+nears its line and stops just short of it: the line is a ceiling, and a limit
+that only stopped on it would spend its time slightly over. A reading is
+also about a second behind the limit, so it is set against the limit of a
+second ago, and growth goes no further than that says there is room for;
+without this, a limit that grows 30% a second is through the line before the
+reading shows it. It stops as soon as latency says so, too. A node
 that was saved from an overload is back to full capacity seconds after the
 overload ends.
 

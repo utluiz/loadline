@@ -336,7 +336,7 @@ pub fn render_status(s: &Value) -> String {
 
     let clients = s["clients"].as_array().cloned().unwrap_or_default();
     if !clients.is_empty() {
-        let mut rows = vec![vec!["SDK", "PID", "POOLS", "LOOP DELAY", "LOOP BUSY", "HEAP", "GC", "MEMORY"]
+        let mut rows = vec![vec!["SDK", "PID", "POOLS", "LOOP DELAY", "LOOP BUSY", "CPU", "HEAP", "GC", "MEMORY"]
             .into_iter()
             .map(String::from)
             .collect::<Vec<_>>()];
@@ -348,6 +348,7 @@ pub fn render_status(s: &Value) -> String {
                 if pools.is_empty() { "-".into() } else { pools.join(",") },
                 num(&c["event_loop_delay_ms"], "ms"),
                 pct(&c["event_loop_utilization"]),
+                num(&c["cpu"], ""),
                 pct(&c["heap"]),
                 pct(&c["gc"]),
                 bytes(&c["rss_bytes"]),

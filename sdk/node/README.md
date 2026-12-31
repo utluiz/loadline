@@ -139,11 +139,11 @@ npx loadline status
 ```
 
 ```
-orders (run mode, latency profile)  up 0m16s  load factor 2.6
-node: 12.0 cpus, cpu 42%, memory 81%  pressure 0.2 (event_loop_delay)
+orders (run mode, latency profile)  up 0m16s  load factor 2.3
+node: 12.0 cpus, cpu 62%, memory 73%  pressure 0.8 (main_thread)
 
 POOL  LIMIT  IN FLIGHT  USED  PHASE   LATENCY  BASELINE  RATE/s  PEAK/s  SHED/s  BY
-http  11     10         93%   steady  34.7ms   27.1ms    278     278     479     proxy
+http  11     11         93%   steady  37.9ms   26.6ms    286     289     451     proxy
 ```
 
 `loadline.status()` returns the SDK's own view (connected or not, the limit

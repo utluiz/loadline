@@ -46,6 +46,17 @@ A dependency's rate limit, a connection pool, a lock. Report it yourself with
 - **macOS is for development.** It works, and the test suite runs there, but
   there are no cgroups or pressure stall information, so resource signals
   come from host-wide readings and the processes' own usage.
+- **A thread is only read where it can be.** How busy a process's main
+  thread is comes from the Node SDK, or on Linux from the operating system
+  for Node, Python and Ruby services that `loadline run` starts. Elsewhere
+  (a sidecar without an SDK, macOS without an SDK, other runtimes) a
+  single-threaded process that is full shows up in latency only.
+- **Work that never waits cannot be held below 100%.** loadline decides how
+  much work is in flight, not how fast one piece of it runs. A loop that
+  computes without ever waiting keeps its thread busy all of the time with a
+  single piece in flight; keeping it at 90% would take pauses between
+  pieces, which loadline does not add. Work that waits for something in
+  between (the next message, a reply) is what a limit can thin out.
 - **A sidecar sees its own container.** `loadline agent` in a separate
   container reads that container's CPU and memory, not the service's. It
   still limits on latency and backlog, and on what the SDK reports from

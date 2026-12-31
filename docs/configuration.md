@@ -30,6 +30,7 @@ greedily.
 | `--min-concurrency N` | A floor it will never go below. Default 1 |
 | `--initial-concurrency N` | Start limited instead of unlimited. By default loadline lets everything through until it has evidence |
 | `--latency-target 200ms` | An absolute latency to stay under, in addition to the learned one. The stricter of the two applies |
+| `--cpus N` | The CPUs the service may use, such as `1`, `0.5` or `500m`, where no container limit says so. The `cpu` signal then measures what the service's own processes use, all their threads counted, against that allowance, whatever else the machine is doing. `--workers auto` follows it too |
 
 ## Signals
 
@@ -39,7 +40,8 @@ loadline lowers the limit when one of these says the node is at its line:
 |---|---|---|
 | latency | every request or message | above the profile's multiple of normal, or `--latency-target` |
 | backlog | work in flight | work keeps piling up while throughput does not rise |
-| `cpu` | cgroup, or the host | the service has used up the CPU it is allowed |
+| `cpu` | cgroup, `--cpus`, or the host | the service has used up the CPU it is allowed: 90% of it for `latency`, 95% for `balanced`. Never for `throughput` |
+| `main_thread` | Node SDK. On Linux, also the operating system, for a single-threaded runtime (Node, Python, Ruby) started by `loadline run` without an SDK | the one thread that all of a process's work passes through is busy 90% of the time (`latency`) or 95% (`balanced`), garbage collection not counted. Never for `throughput` |
 | `memory` | cgroup, or the host | close to the memory limit, and rising |
 | `cpu_stall`, `memory_stall` | Linux pressure stall information | processes are waiting for CPU, or for memory to be reclaimed |
 | `event_loop_delay` | Node SDK | the event loop runs 75 / 150 / 500 ms late (by profile) |

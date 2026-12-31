@@ -37,7 +37,10 @@
 //!   at most 70% of the concurrency in use and, until a cut has been shown to
 //!   help, at least half (a quarter when work is visibly piling up). Within
 //!   those bounds it aims for the target. A pressure cut is proportional to how
-//!   far the signal is over its target.
+//!   far the signal is over its target. The exception is a process whose one
+//!   thread has no idle time left: that reading is at the top of its range
+//!   and cannot say how far over the process is, so it gets a decisive cut
+//!   too, and a deeper one if the thread is still full afterwards.
 //! * **Judge.** After a cut the limiter waits for work admitted under the old
 //!   limit to finish and then asks one question: did throughput hold up?
 //!   * It held: the node was saturated and the extra concurrency was only
@@ -51,9 +54,18 @@
 //!     latency and the limit is restored. This is what keeps the limit from
 //!     collapsing when a downstream gets slower, and what stops the baseline
 //!     from ratcheting upward during sustained overload.
+//! * **Judge a pressure cut.** The same question: a reading that stays where
+//!   it was while throughput falls with the cuts is not caused by the work in
+//!   flight, so the limit is restored and the reading ignored until it rises.
+//!   For a thread with no idle time that takes a deep cut to tell, because
+//!   such a reading stays where it is until the cut reaches what the thread
+//!   carries.
 //! * **Grow.** While the limit is binding and the service is healthy the limit
 //!   grows, more slowly as latency approaches the threshold or pressure
-//!   approaches its target.
+//!   approaches its target, and stops just short of the target. A resource
+//!   reading trails the limit by about a second, so it is set against the
+//!   limit of a second ago: growth goes no further than that reading says
+//!   fits.
 //! * **Crash.** If the process dies of resource exhaustion, the limit drops
 //!   below what was in flight at the time (`on_crash`). Feedback has a reaction
 //!   time; a cliff closer than that is hit once, not repeatedly.
@@ -80,6 +92,10 @@ const BOUND_FRACTION: f64 = 0.7;
 /// In-flight must come down to at most this share of what it was for the
 /// effect of a cut on throughput to be judged.
 const JUDGEABLE_CUT: f64 = 0.75;
+/// The same for a reading at the top of its range. It cannot come down until
+/// the cut reaches what the thread carries, so that it stayed where it was
+/// means nothing before the cut is a deep one.
+const JUDGEABLE_FULL_CUT: f64 = 0.3;
 /// A latency cut is an experiment, and an experiment has to be decisive: it
 /// leaves at most this share of the concurrency in use.
 const DECISIVE_CUT: f64 = 0.7;
@@ -100,6 +116,15 @@ const STABLE_SPREAD: f64 = 1.5;
 const URGENT_PRESSURE: f64 = 1.25;
 /// Fall of a pressure reading, since cuts for it began, that shows they work.
 const PRESSURE_RELIEF: f64 = 0.02;
+/// A cut that would leave more than this share of the limit is not made.
+const NOT_WORTH_CUTTING: f64 = 0.99;
+/// Pressure at which growth stops. A target is a ceiling, not a set point:
+/// growth that only stops on the line keeps creeping across it, and the limit
+/// then spends its time a little over the target instead of a little under.
+const GROWTH_CEILING: f64 = 0.98;
+/// How far behind the limit a resource reading is: it is sampled a few times a
+/// second and smoothed.
+const READING_LAG_S: f64 = 0.7;
 /// Rise of a sticky pressure, since the last cut for it, that justifies another.
 const STICKY_STEP: f64 = 0.03;
 /// In-flight this many times above what Little's law predicts means work is
@@ -417,6 +442,11 @@ pub struct Limiter {
     episode: Option<Episode>,
     /// A pressure source that cuts did not bring down, and its level then.
     unmoved: Option<(String, f64)>,
+    /// The last cut made for pressure: the level then, and the factor applied.
+    pressure_cut: Option<(f64, f64)>,
+    /// The limit as resource readings have had time to see it: the limit,
+    /// trailing itself by `READING_LAG_S`.
+    seen_limit: f64,
     hold_until: f64,
     drained: bool,
     drain_min: f64,
@@ -482,6 +512,8 @@ impl Limiter {
             sticky_level: 0.0,
             episode: None,
             unmoved: None,
+            pressure_cut: None,
+            seen_limit: 0.0,
             hold_until: 0.0,
             drained: true,
             drain_min: f64::INFINITY,
@@ -636,7 +668,7 @@ impl Limiter {
         }
         // Not enough has been cut to tell.
         let share = self.occupancy / e.occupancy;
-        if share > JUDGEABLE_CUT {
+        if share > if p.full { JUDGEABLE_FULL_CUT } else { JUDGEABLE_CUT } {
             return None;
         }
         // Throughput held up: the node is saturated and the cuts cost nothing.
@@ -647,6 +679,7 @@ impl Limiter {
         let (source, pressure, restored) = (e.source.clone(), p.value, e.limit);
         self.unmoved = Some((source.clone(), pressure));
         self.episode = None;
+        self.pressure_cut = None;
         self.limit = restored;
         self.leave_congestion();
         Some(Decision { limit: self.limit, action: Action::Unmoved { source, pressure, restored } })
@@ -659,7 +692,12 @@ impl Limiter {
             self.sticky_level = 0.0;
             self.episode = None;
             self.unmoved = None;
+            self.pressure_cut = None;
         }
+
+        // What was allowed during this window, as a reading will show it.
+        let allowed = if self.is_unlimited() { w.occupancy() } else { self.limit };
+        self.seen_limit += (1.0 - (-dt / READING_LAG_S).exp()) * (allowed - self.seen_limit);
 
         // Throughput and capacity.
         self.rates.push_back((w.completed, dt, w.occupancy()));
@@ -883,9 +921,25 @@ impl Limiter {
             if self.pressure.sticky {
                 self.sticky_level = self.pressure.value;
             }
-            let factor = (1.0 / self.pressure.value).clamp(self.cfg.max_cut, 0.99);
+            let mut factor = 1.0 / self.pressure.value;
+            // A thread that is busy all of the time reads the same with a
+            // tenth too much work as with ten times too much. Nudging the
+            // limit down by what the reading says would take minutes to get
+            // out of the second case, with the process unresponsive
+            // meanwhile, so the cut is a decisive one, and twice as deep if
+            // the last one left the thread as full as it was.
+            if self.pressure.full {
+                factor = factor.min(DECISIVE_CUT);
+                if let Some((level, last)) = self.pressure_cut {
+                    if self.pressure.value >= level - PRESSURE_RELIEF {
+                        factor = factor.min(last * last);
+                    }
+                }
+            }
+            let factor = factor.clamp(self.cfg.max_cut, 0.99);
             if base * factor < target {
                 target = base * factor;
+                self.pressure_cut = Some((self.pressure.value, factor));
                 cause = format!("{} pressure {:.2}", self.pressure.source, self.pressure.value);
                 if self.episode.as_ref().is_none_or(|e| e.source != self.pressure.source) {
                     self.episode = Some(Episode {
@@ -901,9 +955,15 @@ impl Limiter {
         let target = target.clamp(self.cfg.min_limit, self.cfg.max_limit);
 
         // Resource readings are sampled about once a second and smoothed, so a
-        // pressure cut needs a moment before the reading reflects it. Latency
-        // cuts are timed by the drain and settle steps in `while_congested`.
-        let lag = if by_pressure { 2.0 } else { dt };
+        // pressure cut needs a moment before the reading reflects it. Whether
+        // a thread still has no idle time shows sooner, and matters more.
+        // Latency cuts are timed by the drain and settle steps in
+        // `while_congested`.
+        let lag = match (by_pressure, self.pressure.full) {
+            (true, true) => 1.0,
+            (true, false) => 2.0,
+            (false, _) => dt,
+        };
         self.phase = Phase::Congested;
         self.hold_until = now + lag;
         self.over = 0;
@@ -922,7 +982,7 @@ impl Limiter {
         self.idle_windows = 0;
 
         let from = self.limit;
-        if !self.is_unlimited() && target >= from * 0.97 {
+        if !self.is_unlimited() && target >= from * NOT_WORTH_CUTTING {
             return self.hold();
         }
         // A cut that follows one still waiting for its verdict is judged
@@ -1159,15 +1219,33 @@ impl Limiter {
             }
             _ => 1.0,
         };
-        let by_pressure = if self.ignoring() { 1.0 } else { ((1.0 - self.pressure.value) / 0.2).clamp(0.0, 1.0) };
+        // Squared: resource readings trail the limit by a second or so, and
+        // growth that only slows in proportion to the distance left closes
+        // that distance faster than the reading can show it.
+        let by_pressure =
+            if self.ignoring() { 1.0 } else { ((GROWTH_CEILING - self.pressure.value) / 0.2).clamp(0.0, 1.0).powi(2) };
         let headroom = by_latency.min(by_pressure);
-        if headroom <= 0.05 {
+        if by_latency <= 0.05 || by_pressure <= 0.0 {
             return self.hold();
         }
         let from = self.limit;
         let step = (from * self.cfg.growth_per_s * dt).max(2.0 * dt) * headroom;
-        self.limit = (from + step).min(self.cfg.max_limit);
-        Decision { limit: self.limit, action: Action::Grow { from, to: self.limit } }
+        // The reading belongs to the limit of a moment ago. Set against that
+        // one, it says how much fits under the ceiling; set against the limit
+        // growth has reached since, it would promise room that is already
+        // taken, and growth would run through the line before the reading
+        // caught up.
+        let fits = if self.ignoring() || self.pressure.value <= 0.0 {
+            f64::INFINITY
+        } else {
+            self.seen_limit * GROWTH_CEILING / self.pressure.value
+        };
+        let to = (from + step).min(self.cfg.max_limit).min(fits);
+        if to <= from {
+            return self.hold();
+        }
+        self.limit = to;
+        Decision { limit: self.limit, action: Action::Grow { from, to } }
     }
 }
 
@@ -1325,6 +1403,195 @@ mod tests {
         assert!(!unmoved);
         let limit = l.limit().expect("limited");
         assert!((18..=24).contains(&limit), "limit {limit}");
+    }
+
+    #[test]
+    fn a_thread_that_is_full_is_brought_down_in_a_few_cuts() {
+        let mut l = Limiter::new(LimiterConfig::for_profile(Profile::Latency));
+        let mut t = 0.0;
+        // One thread, 1 ms of it per unit of work and 24 ms of waiting: 25
+        // units fill it. The service starts 96 at once, so the thread is
+        // busy all of the time and its reading (1 / 0.9) cannot say that the
+        // load is nearly four times what it can carry.
+        let mut cuts = 0;
+        let mut seconds_full = 0.0;
+        let mut lowest = 96;
+        for _ in 0..80 {
+            let inflight = l.limit().map_or(96, |limit| limit.min(96));
+            let busy = (inflight as f64 / 25.0).min(1.0);
+            let rate = busy * 1000.0;
+            let latency = inflight as f64 * 1000.0 / rate;
+            let pressure = if busy >= 0.99 {
+                Pressure::full(busy / 0.9, "main_thread")
+            } else {
+                Pressure::new(busy / 0.9, "main_thread")
+            };
+            t += 0.25;
+            if busy >= 0.99 {
+                seconds_full += 0.25;
+            }
+            let decision = l.update(t, &window((rate * 0.25) as u32, latency, inflight), &pressure);
+            if matches!(decision.action, Action::Cut { .. }) {
+                cuts += 1;
+            }
+            lowest = lowest.min(l.limit().unwrap_or(96));
+        }
+        assert!(cuts <= 5, "{cuts} cuts");
+        assert!(seconds_full <= 9.0, "full for {seconds_full} s");
+        // Deep enough to free the thread, not so deep that it sits idle.
+        assert!(lowest >= 10, "lowest limit {lowest}");
+        let limit = l.limit().expect("limited");
+        assert!((19..=24).contains(&limit), "limit {limit}");
+    }
+
+    /// One thread that every unit of work needs for a moment after waiting
+    /// 24 ms, read the way the real one is: smoothed, so that the reading
+    /// crosses its line before it reaches the top, and trails the limit.
+    struct Thread {
+        target: f64,
+        reading: f64,
+    }
+
+    impl Thread {
+        fn new(target: f64) -> Self {
+            Self { target, reading: 0.0 }
+        }
+
+        /// A quarter of a second with `inflight` units, each needing the
+        /// thread for `on_thread_ms`.
+        fn window(&mut self, inflight: u32, on_thread_ms: f64) -> (WindowSample, Pressure) {
+            let fill = (24.0 + on_thread_ms) / on_thread_ms;
+            let busy = (inflight as f64 / fill).min(1.0);
+            let rate = busy * 1000.0 / on_thread_ms;
+            self.reading += 0.3 * (busy - self.reading);
+            let pressure = if self.is_full() {
+                Pressure::full(self.reading / self.target, "main_thread")
+            } else {
+                Pressure::new(self.reading / self.target, "main_thread")
+            };
+            let sample = WindowSample {
+                duration_s: 0.25,
+                ..window((rate * 0.25) as u32, inflight as f64 * 1000.0 / rate, inflight)
+            };
+            (sample, pressure)
+        }
+
+        fn is_full(&self) -> bool {
+            self.reading >= 0.97
+        }
+    }
+
+    #[test]
+    fn growth_does_not_run_past_a_reading_that_trails_it() {
+        // `balanced` accepts twice the usual latency, so latency stays out
+        // of this and the thread's own reading has to do the work.
+        let mut l = Limiter::new(LimiterConfig::for_profile(Profile::Balanced));
+        let mut thread = Thread::new(0.95);
+        let mut t = 0.0;
+        let mut late_cuts = Vec::new();
+        let mut seconds_full = 0.0;
+        for step in 0..280 {
+            // Half a millisecond of the thread per unit, then a whole one:
+            // 49 units fill it at first, 25 after that.
+            let heavier = step >= 120;
+            let inflight = l.limit().map_or(96, |limit| limit.min(96));
+            let (sample, pressure) = thread.window(inflight, if heavier { 1.0 } else { 0.5 });
+            t += 0.25;
+            if heavier && thread.is_full() {
+                seconds_full += 0.25;
+            }
+            let decision = l.update(t, &sample, &pressure);
+            if let (true, Action::Cut { from, to, .. }) = (step >= 150, &decision.action) {
+                late_cuts.push(to / from);
+            }
+            if step == 119 {
+                let limit = l.limit().expect("limited");
+                assert!((40..=48).contains(&limit), "limit {limit} with the lighter work");
+            }
+        }
+        // Once it has come down for the heavier work it stays: growing back
+        // into a full thread, to be cut by a third again, is not holding it.
+        assert!(late_cuts.iter().all(|share| *share > 0.9), "{late_cuts:?}");
+        assert!(seconds_full <= 4.0, "full for {seconds_full} s");
+        let limit = l.limit().expect("limited");
+        assert!((20..=24).contains(&limit), "limit {limit}");
+    }
+
+    #[test]
+    fn a_thread_that_stays_full_while_throughput_falls_is_still_cut() {
+        let mut l = Limiter::new(LimiterConfig::for_profile(Profile::Balanced));
+        let mut thread = Thread::new(0.95);
+        let mut t = 0.0;
+        let mut unmoved = 0;
+        let mut seconds_full = 0.0;
+        for step in 0..280 {
+            // The work doubles, and three seconds later, while the limit is
+            // on its way down, the machine gives the thread half a CPU. The
+            // thread stays full through the first cuts and throughput halves,
+            // which is what a reading that the work does not cause looks
+            // like. It is the work all the same: 12 units now fill the thread.
+            let on_thread_ms = match step {
+                0..120 => 0.5,
+                120..132 => 1.0,
+                _ => 2.0,
+            };
+            let inflight = l.limit().map_or(96, |limit| limit.min(96));
+            let (sample, pressure) = thread.window(inflight, on_thread_ms);
+            t += 0.25;
+            if step >= 132 && thread.is_full() {
+                seconds_full += 0.25;
+            }
+            if matches!(l.update(t, &sample, &pressure).action, Action::Unmoved { .. }) {
+                unmoved += 1;
+            }
+        }
+        assert_eq!(unmoved, 0);
+        assert!(seconds_full <= 5.0, "full for {seconds_full} s");
+        let limit = l.limit().expect("limited");
+        assert!((9..=12).contains(&limit), "limit {limit}");
+    }
+
+    #[test]
+    fn a_thread_that_is_full_whatever_is_cut_is_left_alone_in_the_end() {
+        let mut l = Limiter::new(LimiterConfig::for_profile(Profile::Balanced));
+        let mut t = 0.0;
+        // Something else in the process keeps the thread busy. The pool's
+        // work gets through at the pace its concurrency allows.
+        let full = Pressure::full(1.0 / 0.95, "main_thread");
+        let mut restored = None;
+        let mut lowest = 40;
+        for _ in 0..80 {
+            let inflight = l.limit().map_or(40, |limit| limit.min(40));
+            t += 0.25;
+            let sample = WindowSample { duration_s: 0.25, ..window(inflight * 10, 25.0, inflight) };
+            if let Action::Unmoved { restored: to, .. } = l.update(t, &sample, &full).action {
+                restored = Some(to);
+            }
+            lowest = lowest.min(l.limit().unwrap_or(40));
+        }
+        // It took a deep cut to find out, and the limit is back where it was.
+        assert!(lowest <= 12, "lowest limit {lowest}");
+        assert!(restored.is_some());
+        assert!(l.limit().is_none_or(|limit| limit >= 40), "limit {:?}", l.limit());
+    }
+
+    #[test]
+    fn a_node_whose_cpu_is_full_is_still_only_nudged() {
+        let mut l = Limiter::new(LimiterConfig::default());
+        let mut t = 0.0;
+        // Many threads, all busy: latency is what says how far over the node
+        // is, and the CPU reading only trims the limit towards its target.
+        let cpu = Pressure::new(1.05, "cpu");
+        let mut limits = vec![200.0];
+        for _ in 0..40 {
+            let inflight = l.limit().map_or(200, |limit| limit.min(200));
+            t += 0.25;
+            if let Action::Cut { to, .. } = l.update(t, &window(250, inflight as f64, inflight), &cpu).action {
+                limits.push(to);
+            }
+        }
+        assert!(limits.len() >= 3, "{limits:?}");
+        assert!(limits.windows(2).all(|w| w[1] / w[0] >= 0.94), "{limits:?}");
     }
 
     #[test]

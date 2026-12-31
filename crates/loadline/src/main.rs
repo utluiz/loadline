@@ -27,7 +27,9 @@ use loadline_core::{Priority, Profile};
 use tokio::net::{TcpListener, TcpStream, UnixListener, UnixStream};
 use tokio::signal::unix::{signal, SignalKind};
 
-use crate::config::{parse_bytes, parse_duration, parse_emit, parse_listen, parse_mode, parse_profile, Config, Emit};
+use crate::config::{
+    parse_bytes, parse_cpus, parse_duration, parse_emit, parse_listen, parse_mode, parse_profile, Config, Emit,
+};
 use crate::proxy::Proxy;
 use crate::state::{Shared, Worker, WorkerState};
 use crate::supervisor::Supervisor;
@@ -75,6 +77,9 @@ struct Common {
     /// Start limited to this much concurrent work instead of unlimited
     #[arg(long, env = "LOADLINE_INITIAL_CONCURRENCY")]
     initial_concurrency: Option<u32>,
+    /// CPUs the service may use, such as `1` or `500m`. By default the container's CPU limit, or the whole machine
+    #[arg(long, env = "LOADLINE_CPUS", value_parser = parse_cpus)]
+    cpus: Option<f64>,
     /// Never limit below this much concurrent work
     #[arg(long, env = "LOADLINE_MIN_CONCURRENCY", default_value_t = 1)]
     min_concurrency: u32,
@@ -102,9 +107,9 @@ struct Common {
     /// How often metrics are pushed
     #[arg(long, env = "LOADLINE_EMIT_INTERVAL", default_value = "10s", value_parser = parse_duration)]
     emit_interval: Duration,
-    /// Resource signal that must not influence the limit: cpu, memory, cpu_stall,
-    /// memory_stall, event_loop_delay, heap, or the name of a signal the
-    /// service reports itself. Repeatable
+    /// Resource signal that must not influence the limit: cpu, main_thread, memory,
+    /// cpu_stall, memory_stall, event_loop_delay, heap, or the name of a signal
+    /// the service reports itself. Repeatable
     #[arg(long = "ignore-signal", env = "LOADLINE_IGNORE_SIGNAL", value_delimiter = ',')]
     ignore_signals: Vec<String>,
     /// Who may connect to the SDK socket, as file permissions (octal)
@@ -266,6 +271,8 @@ fn config(common: Common, proxy: ProxyArgs, default_socket: PathBuf) -> Config {
         min_concurrency: common.min_concurrency,
         max_concurrency: common.max_concurrency,
         initial_concurrency: common.initial_concurrency,
+        cpus: common.cpus,
+        single_threaded: false,
         latency_target: common.latency_target,
         window: common.window.max(Duration::from_millis(20)),
         observe_only: common.observe_only,
@@ -328,6 +335,7 @@ fn run(args: RunArgs) -> i32 {
     cfg.port_env = args.port_env;
     cfg.worker_max_memory = args.worker_max_memory;
     cfg.startup_timeout = args.startup_timeout;
+    cfg.single_threaded = is_single_threaded_runtime(&args.command[0]);
 
     let fixed = match args.workers.as_str() {
         "auto" => None,
@@ -347,7 +355,7 @@ fn run(args: RunArgs) -> i32 {
     let count = match fixed {
         Some(n) => n,
         None if args.port.is_some() || cfg.listen.is_none() => 1,
-        None => auto_workers(sysmon::Monitor::new().cpus(), is_single_threaded_runtime(&args.command[0])),
+        None => auto_workers(cfg.cpus.unwrap_or_else(|| sysmon::Monitor::new().cpus()), cfg.single_threaded),
     };
     // A count the user chose is kept. A count loadline chose may shrink when
     // memory runs short and grow back afterwards.
@@ -507,6 +515,7 @@ async fn serve(cfg: Config, mode: &'static str, launch: Launch, exit_with_parent
                 restarts: AtomicU32::new(0),
                 rss: AtomicU64::new(0),
                 cpu_milli: AtomicU32::new(0),
+                main_cpu_milli: AtomicU32::new(u32::MAX),
                 retire: tokio::sync::Notify::new(),
                 retired: AtomicBool::new(false),
             });

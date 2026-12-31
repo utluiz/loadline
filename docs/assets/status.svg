@@ -6,23 +6,23 @@
   <text x="433" y="23" fill="#8b949e" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle">loadline status</text>
   <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
     <text x="24" y="64" fill="#58a6ff" xml:space="preserve" style="white-space:pre">$ loadline status</text>
-    <text x="24" y="84" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">orders (run mode, latency profile)  up 0m16s  load factor 2.6</text>
-    <text x="24" y="104" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">node: 12.0 cpus, cpu 42%, memory 81%  pressure 0.2 (event_loop_delay)</text>
+    <text x="24" y="84" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">orders (run mode, latency profile)  up 0m16s  load factor 2.3</text>
+    <text x="24" y="104" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">node: 12.0 cpus, cpu 62%, memory 73%  pressure 0.8 (main_thread)</text>
     <text x="24" y="124" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
     <text x="24" y="144" fill="#8b949e" xml:space="preserve" style="white-space:pre">POOL  LIMIT  IN FLIGHT  USED  PHASE   LATENCY  BASELINE  RATE/s  PEAK/s  SHED/s  BY</text>
-    <text x="24" y="164" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">http  11     10         93%   steady  34.7ms   27.1ms    278     278     479     proxy</text>
+    <text x="24" y="164" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">http  11     11         93%   steady  37.9ms   26.6ms    286     289     451     proxy</text>
     <text x="24" y="184" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
     <text x="24" y="204" fill="#8b949e" xml:space="preserve" style="white-space:pre">WORKER  PID    PORT   STATE  IN FLIGHT  CPU  MEMORY  RESTARTS</text>
-    <text x="24" y="224" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">0       47764  62316  ready  5          0.7  297MiB  0</text>
-    <text x="24" y="244" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">1       47765  62317  ready  6          0.7  143MiB  0</text>
+    <text x="24" y="224" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">0       36447  64618  ready  5          0.7  444MiB  0</text>
+    <text x="24" y="244" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">1       36448  64619  ready  6          0.8  386MiB  0</text>
     <text x="24" y="264" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
-    <text x="24" y="284" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">SDK           PID    POOLS  LOOP DELAY  LOOP BUSY  HEAP  GC   MEMORY</text>
-    <text x="24" y="304" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">node 24.24.0  47765  -      13.6ms      71%        0%    4%   143MiB</text>
-    <text x="24" y="324" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">node 24.24.0  47764  -      18.9ms      72%        0%    10%  309MiB</text>
+    <text x="24" y="284" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">SDK           PID    POOLS  LOOP DELAY  LOOP BUSY  CPU  HEAP  GC  MEMORY</text>
+    <text x="24" y="304" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">node 24.24.0  36447  -      21.4ms      73%        0.7  0%    3%  444MiB</text>
+    <text x="24" y="324" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">node 24.24.0  36448  -      18.6ms      75%        0.8  0%    4%  386MiB</text>
     <text x="24" y="344" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
     <text x="24" y="364" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">recent decisions</text>
-    <text x="24" y="384" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">    10s ago  [http] limit unlimited -&gt; 27: latency 62.2ms over threshold 40.6ms (baseline 27.1ms)</text>
-    <text x="24" y="404" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">     8s ago  [http] limit 27 -&gt; 12: latency 115.2ms over threshold 40.6ms (baseline 27.1ms)</text>
-    <text x="24" y="424" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">     6s ago  [http] limit 12 -&gt; 8: latency 44.1ms over threshold 40.6ms (baseline 27.1ms)</text>
+    <text x="24" y="384" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">    10s ago  [http] limit unlimited -&gt; 30: latency 76.2ms over threshold 39.9ms (baseline 26.6ms)</text>
+    <text x="24" y="404" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">     9s ago  [http] limit 30 -&gt; 14: latency 98.2ms over threshold 39.9ms (baseline 26.6ms)</text>
+    <text x="24" y="424" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">     6s ago  [http] limit 14 -&gt; 9: latency 41.3ms over threshold 39.9ms (baseline 26.6ms)</text>
   </g>
 </svg>

@@ -34,12 +34,60 @@ struct Waiter {
     tx: oneshot::Sender<()>,
 }
 
+/// A report that took longer than this to come covers a pause, not a rate:
+/// its completions are counted over this long.
+const MAX_REPORT_SPAN_S: f64 = 1.0;
+/// Reports of one client waiting to be counted. More than this means the
+/// control loop is not keeping up, and exactness stops mattering.
+const MAX_PENDING: usize = 8;
+
 /// What one SDK client last reported for a pool.
-#[derive(Default, Clone, Copy)]
+#[derive(Default)]
 struct Remote {
     inflight: u32,
     max_inflight: u32,
     avg_inflight: f64,
+    /// When the client last reported.
+    reported: Option<Instant>,
+    /// Completions reported and not counted yet, oldest first.
+    pending: VecDeque<Batch>,
+}
+
+/// The completions of one report, to be counted at the rate they happened.
+struct Batch {
+    left: f64,
+    per_s: f64,
+}
+
+impl Remote {
+    /// The completions that fall into the next `dt` seconds.
+    ///
+    /// A client reports on its own timer, and the control loop closes its
+    /// windows on another. Counting a report where it lands puts three, four
+    /// or five reports into one second of windows, depending on how the two
+    /// timers drift: a rate that is off by a quarter either way, which is more
+    /// than the difference the limiter looks for when it judges a cut. So a
+    /// report's completions are counted over as long as they took, one report
+    /// after the other, which is the rate the work was really done at.
+    fn release(&mut self, mut dt: f64) -> f64 {
+        let mut released = 0.0;
+        while dt > 0.0 {
+            let Some(batch) = self.pending.front_mut() else { break };
+            let take = (batch.per_s * dt).min(batch.left);
+            released += take;
+            batch.left -= take;
+            dt -= take / batch.per_s;
+            if batch.left > 1e-9 {
+                break;
+            }
+            self.pending.pop_front();
+        }
+        released
+    }
+
+    fn pending(&self) -> f64 {
+        self.pending.iter().map(|b| b.left).sum()
+    }
 }
 
 struct Inner {
@@ -52,6 +100,8 @@ struct Inner {
     waiters: VecDeque<Waiter>,
     next_waiter: u64,
     completed: u32,
+    /// Part of a completion carried over to the next window.
+    carry: f64,
     rejected: u32,
     latencies: Reservoir,
     remotes: HashMap<u64, Remote>,
@@ -153,6 +203,7 @@ impl Pool {
                 waiters: VecDeque::new(),
                 next_waiter: 0,
                 completed: 0,
+                carry: 0.0,
                 rejected: 0,
                 latencies: Reservoir::new(RESERVOIR),
                 remotes: HashMap::new(),
@@ -252,8 +303,23 @@ impl Pool {
         avg_inflight: Option<f64>,
         latencies: &[f64],
     ) {
+        self.report_at(Instant::now(), client, done, blocked, rejected, inflight, max_inflight, avg_inflight, latencies)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn report_at(
+        &self,
+        now: Instant,
+        client: u64,
+        done: u32,
+        blocked: u32,
+        rejected: u32,
+        inflight: u32,
+        max_inflight: u32,
+        avg_inflight: Option<f64>,
+        latencies: &[f64],
+    ) {
         let mut g = self.inner.lock().unwrap();
-        g.completed += done;
         g.rejected += blocked.max(rejected);
         for &l in latencies {
             if l.is_finite() && l >= 0.0 {
@@ -264,6 +330,23 @@ impl Pool {
         remote.inflight = inflight;
         remote.max_inflight = remote.max_inflight.max(max_inflight).max(inflight);
         remote.avg_inflight = avg_inflight.unwrap_or((inflight as f64 + max_inflight as f64) / 2.0);
+        // How long these completions took: the time since the report before.
+        let span = remote.reported.map(|at| now.saturating_duration_since(at).as_secs_f64());
+        remote.reported = Some(now);
+        let mut at_once = 0.0;
+        match span {
+            Some(span) if done > 0 => {
+                let span = span.clamp(1e-3, MAX_REPORT_SPAN_S);
+                remote.pending.push_back(Batch { left: done as f64, per_s: done as f64 / span });
+                if remote.pending.len() > MAX_PENDING {
+                    at_once = remote.pending();
+                    remote.pending.clear();
+                }
+            }
+            // A first report has nothing to be measured against.
+            _ => at_once = done as f64,
+        }
+        g.carry += at_once;
         drop(g);
         self.totals.completed.fetch_add(done as u64, Ordering::Relaxed);
         self.totals.admitted.fetch_add(done as u64, Ordering::Relaxed);
@@ -271,13 +354,20 @@ impl Pool {
     }
 
     pub fn forget_client(&self, client: u64) {
-        self.inner.lock().unwrap().remotes.remove(&client);
+        let mut g = self.inner.lock().unwrap();
+        if let Some(remote) = g.remotes.remove(&client) {
+            // What it had reported still happened.
+            g.carry += remote.pending();
+        }
     }
 
     /// Closes the current control window and returns its summary.
     pub fn take_window(&self, dt: f64) -> WindowSample {
         let mut g = self.inner.lock().unwrap();
         g.advance();
+        let counted = g.carry + g.remotes.values_mut().map(|r| r.release(dt)).sum::<f64>();
+        g.carry = counted.fract();
+        g.completed += counted.trunc() as u32;
         let remote_now: u32 = g.remotes.values().map(|r| r.inflight).sum();
         let remote_max: u32 = g.remotes.values().map(|r| r.max_inflight).sum();
         let remote_avg: f64 = g.remotes.values().map(|r| r.avg_inflight).sum();
@@ -526,6 +616,44 @@ mod tests {
         assert!((w.avg_inflight - 5.5).abs() < 1e-9);
         p.forget_client(1);
         assert_eq!(p.inflight(), 2);
+    }
+
+    #[test]
+    fn completions_count_at_the_rate_they_happened_not_where_reports_land() {
+        let p = pool(100);
+        let start = Instant::now();
+        // A client that finishes 400 units of work a second and reports about
+        // every 250 ms. Its timer and the control loop's are not the same
+        // one, so some windows see two reports and some none.
+        let arrivals: Vec<u64> =
+            (0..=40).map(|i| i * 250 + [0, 35, 90, 140, 60, 10, 120, 180, 30][i as usize % 9]).collect();
+        let mut next = 0;
+        let mut seen = vec![];
+        for tick in 1..=40u64 {
+            let closes = tick * 250 + 105;
+            while next < arrivals.len() && arrivals[next] <= closes {
+                let took = if next == 0 { 0 } else { arrivals[next] - arrivals[next - 1] };
+                let done = (took * 400 / 1000) as u32;
+                p.report_at(start + Duration::from_millis(arrivals[next]), 7, done, 0, 0, 10, 10, None, &[25.0]);
+                next += 1;
+            }
+            seen.push(p.take_window(0.25).completed);
+        }
+        // Any second of windows, once a report is always waiting to be
+        // counted: 400, give or take a few. Counted where they land, it would
+        // be 300 to 500.
+        for second in seen[8..].windows(4) {
+            let total: u32 = second.iter().sum();
+            assert!((395..=405).contains(&total), "{total} in {second:?} of {seen:?}");
+        }
+        // Nothing is lost or made up along the way.
+        let reported: u64 = p.totals.completed.load(Ordering::Relaxed);
+        let counted: u64 = seen.iter().map(|c| *c as u64).sum();
+        assert!(reported - counted <= 200, "{counted} of {reported}");
+        // A client that goes away is not owed anything.
+        p.forget_client(7);
+        let rest = p.take_window(0.25).completed as u64 + p.take_window(0.25).completed as u64;
+        assert!(reported.abs_diff(counted + rest) <= 1, "{} of {reported}", counted + rest);
     }
 
     fn window(inflight: u32, completed: u32) -> WindowSample {
