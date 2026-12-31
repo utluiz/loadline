@@ -1,0 +1,11 @@
+{
+  "TargetValue": 0.7,
+  "CustomizedMetricSpecification": {
+    "Namespace": "Loadline",
+    "MetricName": "LoadFactor",
+    "Dimensions": [{ "Name": "Service", "Value": "orders" }],
+    "Statistic": "Average"
+  },
+  "ScaleOutCooldown": 30,
+  "ScaleInCooldown": 300
+}

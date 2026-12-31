@@ -1,0 +1,61 @@
+name: Setup loadline
+description: Installs the loadline binary on the runner and adds it to the PATH
+author: The loadline authors
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  version:
+    description: Release to install, such as 0.1.0. Defaults to the latest release.
+    required: false
+    default: latest
+  repository:
+    description: Repository to download the release from.
+    required: false
+    default: your_github_org/loadline
+
+outputs:
+  version:
+    description: The version that was installed.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        WANTED: ${{ inputs.version }}
+        REPOSITORY: ${{ inputs.repository }}
+        GH_TOKEN: ${{ github.token }}
+      # Adding a directory to the PATH is what this action is for. The
+      # directory is one it creates, holding the one file it verified.
+      run: | # zizmor: ignore[github-env]
+        set -euo pipefail
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) target=x86_64-unknown-linux-musl ;;
+          Linux-ARM64) target=aarch64-unknown-linux-musl ;;
+          macOS-ARM64) target=aarch64-apple-darwin ;;
+          macOS-X64) target=x86_64-apple-darwin ;;
+          *) echo "::error::loadline has no binary for $RUNNER_OS $RUNNER_ARCH" && exit 1 ;;
+        esac
+        if [ "$WANTED" = latest ]; then
+          tag="$(gh release view --repo "$REPOSITORY" --json tagName --jq .tagName)"
+        else
+          tag="v${WANTED#v}"
+        fi
+        version="${tag#v}"
+        work="$(mktemp -d)"
+        archive="loadline-$version-$target.tar.gz"
+        gh release download "$tag" --repo "$REPOSITORY" --dir "$work" --pattern "$archive" --pattern SHA256SUMS
+        (cd "$work" && grep " $archive\$" SHA256SUMS | shasum -a 256 -c -)
+        # Built by the release workflow of that repository, from that tag.
+        gh attestation verify "$work/$archive" --repo "$REPOSITORY"
+        tar -xzf "$work/$archive" -C "$work"
+        dest="$RUNNER_TEMP/loadline-bin"
+        mkdir -p "$dest"
+        install -m 0755 "$work/loadline-$version-$target/loadline" "$dest/loadline"
+        echo "$dest" >> "$GITHUB_PATH"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        "$dest/loadline" --version

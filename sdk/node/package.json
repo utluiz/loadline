@@ -1,0 +1,65 @@
+{
+  "name": "@loadline/node",
+  "version": "0.1.0",
+  "description": "Overload protection for Node.js services: finds the load a process can carry, holds it there, and tells the autoscaler how full it is",
+  "keywords": [
+    "overload",
+    "load-shedding",
+    "backpressure",
+    "concurrency-limit",
+    "autoscaling",
+    "rate-limiting",
+    "resilience",
+    "koa",
+    "express",
+    "sqs"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/your_github_org/loadline#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your_github_org/loadline.git",
+    "directory": "sdk/node"
+  },
+  "bugs": {
+    "url": "https://github.com/your_github_org/loadline/issues"
+  },
+  "main": "lib/index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./register": "./register.js",
+    "./register.js": "./register.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "loadline": "bin/loadline.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "register.js",
+    "index.d.ts",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "optionalDependencies": {
+    "@loadline/darwin-arm64": "0.1.0",
+    "@loadline/darwin-x64": "0.1.0",
+    "@loadline/linux-arm64": "0.1.0",
+    "@loadline/linux-x64": "0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/your_github_org/loadline/discussions
+    about: Ask how to use loadline, or talk an idea through before filing a request.
+  - name: Report a security vulnerability
+    url: https://github.com/your_github_org/loadline/security/advisories/new
+    about: Report vulnerabilities privately through a GitHub security advisory. Do not open a public issue.

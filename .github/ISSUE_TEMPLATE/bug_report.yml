@@ -1,0 +1,84 @@
+name: Bug report
+description: loadline does something it should not, or fails to do something it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report this.
+
+        Do not report a suspected vulnerability here. Use the [private advisory form](https://github.com/your_github_org/loadline/security/advisories/new) instead. Questions belong in [Discussions](https://github.com/your_github_org/loadline/discussions).
+  - type: input
+    id: version
+    attributes:
+      label: loadline version
+      description: Output of `loadline --version`. If the Node.js SDK is involved, add the version of `@loadline/node`.
+      placeholder: loadline 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How loadline runs
+      options:
+        - "loadline run (wraps the service: proxy and worker processes)"
+        - "loadline agent (sidecar next to the service)"
+        - "Started by the SDK"
+        - "Something else, or not sure"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      placeholder: Ubuntu 24.04 on x86_64, macOS 15 on arm64
+    validations:
+      required: true
+  - type: dropdown
+    id: container
+    attributes:
+      label: In a container or under a cgroup limit?
+      description: loadline reads CPU and memory limits from the cgroup it runs in, so this changes what it sees.
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Service runtime
+      description: What the service runs on, with versions. Include the framework if it matters.
+      placeholder: Node.js 22.11 with Express 4
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did and what loadline did, with the steps to see it again if you have them.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `loadline status --json`
+      description: Taken while the problem is visible, if possible. Read it before you paste it. It contains the service name, process ids, ports, pool and gauge names and recent limiter decisions. Remove anything you consider sensitive.
+      render: json
+    validations:
+      required: false
+  - type: textarea
+    id: flags
+    attributes:
+      label: Flags and environment
+      description: The loadline command line and any `LOADLINE_*` variables that are set. Remove secrets and internal host names.
+      render: shell
+    validations:
+      required: false

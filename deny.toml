@@ -1,0 +1,87 @@
+# cargo-deny: licences, advisories, bans and sources of every Rust dependency.
+#
+#   mise run deny        (cargo deny check)
+#
+# CI runs it on every pull request and once a week, so that an advisory
+# published against an unchanged Cargo.lock is noticed as well.
+# https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# The platforms loadline is released for. Crates that are only pulled in for
+# other targets (Windows, WASI) are never built, so they are not checked.
+targets = [
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+all-features = true
+
+[advisories]
+# Security vulnerabilities and unsound crates always fail the check. An
+# exception is an entry in `ignore` with the advisory id and the reason.
+ignore = []
+# A yanked version is one its authors withdrew.
+yanked = "deny"
+# "Unmaintained" notices fail for crates loadline depends on directly, which
+# is where it can do something about them.
+unmaintained = "workspace"
+
+[licenses]
+# Every licence a dependency may be used under. Each crate's SPDX expression
+# has to be satisfiable from this list, which holds exactly what the current
+# tree needs:
+#
+#   MIT, Apache-2.0   nearly every crate, most of them as `MIT OR Apache-2.0`
+#   Unicode-3.0       unicode-ident, for the Unicode data tables it embeds
+#                     (a dependency of the procedural macros, build time only)
+#
+# `Unlicense OR MIT` (memchr) is used under MIT. Adding a licence here is a
+# decision for a maintainer, not a way to make CI pass. Copyleft licences
+# (GPL, LGPL, AGPL, MPL and the like) are not on the list on purpose.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",
+]
+# How sure the licence detection must be when a crate declares no SPDX
+# expression and its licence file has to be recognised from the text.
+confidence-threshold = 0.93
+# A licence that no crate needs any more should come off the list.
+unused-allowed-license = "deny"
+
+[bans]
+# Two versions of one crate make the binary bigger. Worth a look, not an error.
+multiple-versions = "warn"
+# `*` as a version requirement takes whatever is published next.
+wildcards = "deny"
+deny = [
+    # loadline contains no cryptography, and docs/compliance/export-and-cryptography.md
+    # says so. These are the usual ways for it to arrive unnoticed, as a
+    # dependency of a dependency. If one of them is ever wanted, that document
+    # changes in the same pull request.
+    { crate = "ring", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "aws-lc-rs", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "aws-lc-sys", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "rustls", reason = "TLS: see docs/compliance/export-and-cryptography.md" },
+    { crate = "native-tls", reason = "TLS: see docs/compliance/export-and-cryptography.md" },
+    { crate = "openssl", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "openssl-sys", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "boring", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "boring-sys", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "crypto-common", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "digest", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "cipher", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "aead", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+    { crate = "signature", reason = "cryptography: see docs/compliance/export-and-cryptography.md" },
+]
+
+[sources]
+# Crates come from crates.io and from nowhere else: no other registry and no
+# git dependency.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

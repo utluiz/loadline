@@ -1,0 +1,19 @@
+# The same autoscaling with KEDA, which needs no metrics adapter.
+
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: orders
+spec:
+  scaleTargetRef:
+    name: orders
+  minReplicaCount: 2
+  maxReplicaCount: 20
+  cooldownPeriod: 300
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring.svc:9090
+        # Average fullness of the pods; the target keeps them 70% full.
+        query: avg(max_over_time(loadline_load_factor{app="orders"}[1m]))
+        threshold: "0.7"

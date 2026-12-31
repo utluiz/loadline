@@ -1,0 +1,26 @@
+[workspace]
+members = ["crates/loadline-core", "crates/loadline"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/your_github_org/loadline"
+description = "Overload protection and an autoscaling signal for services: finds the load a node can carry, holds it there, and reports how full it is."
+keywords = ["overload", "load-shedding", "backpressure", "autoscaling", "concurrency"]
+categories = ["network-programming", "command-line-utilities", "web-programming::http-server"]
+
+[workspace.dependencies]
+loadline-core = { path = "crates/loadline-core", version = "0.1.0" }
+
+[workspace.lints.clippy]
+# Tests build a config by taking the defaults and changing what they are about.
+field_reassign_with_default = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

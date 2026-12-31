@@ -1,0 +1,45 @@
+# A service that starts under loadline on a plain machine.
+#
+#   install -m 0755 loadline /usr/local/bin/loadline
+#   cp deploy/systemd/orders.service /etc/systemd/system/
+#   systemctl enable --now orders
+
+[Unit]
+Description=Orders API (under loadline)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=orders
+Group=orders
+WorkingDirectory=/srv/orders
+ExecStart=/usr/local/bin/loadline run --listen 8080 --profile latency --name orders -- /usr/bin/node server.js
+
+# loadline stops the workers itself, giving them LOADLINE_GRACE to finish.
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=2
+
+# Where the SDK socket and the learned limits live: /run/orders, private to
+# the service's user and recreated at every start.
+RuntimeDirectory=orders
+Environment=LOADLINE_SOCKET=/run/orders/loadline.sock
+# Learned limits survive restarts of the unit, not reboots.
+RuntimeDirectoryPreserve=restart
+Environment=LOADLINE_STATE_FILE=/run/orders/state.json
+Environment=LOADLINE_GRACE=20s
+
+# If the unit has limits, loadline works against them rather than the
+# machine's: it reads the unit's own cgroup.
+CPUQuota=200%
+MemoryMax=1G
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loadline: find the load your service can take, and hold it there</title>
+<meta name="description" content="Overload protection and an autoscaling signal for services: finds the load a node can carry, holds it there, and reports how full it is.">
+<meta property="og:title" content="loadline">
+<meta property="og:description" content="Find the load your service can take, and hold it there. Overload protection and an autoscaling signal, with nothing to configure.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://your_github_org.github.io/loadline/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --panel: #f6f8fa; --line: #d0d7de; --text: #1f2328; --dim: #59636e;
+    --accent: #0969da; --good: #1a7f37; --bad: #b35900; --code-bg: #0d1117; --code: #e6edf3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --dim: #9198a1; --accent: #58a6ff; --good: #3fb950; --bad: #d29922; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover, a:focus-visible { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--text); }
+  nav a { margin-left: 22px; color: var(--dim); font-size: 15px; }
+  .hero { padding: 56px 0 40px; }
+  h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 18px; }
+  .lede { font-size: clamp(18px, 2.4vw, 22px); color: var(--dim); max-width: 46em; margin: 0 0 28px; }
+  pre { background: var(--code-bg); color: var(--code); border: 1px solid var(--line); padding: 16px 18px; border-radius: 10px; overflow-x: auto; margin: 0; font: 14.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  code { font: 0.92em ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  p code, li code, td code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+  .button { display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 600; border: 1px solid var(--line); color: var(--text); background: var(--panel); }
+  .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .button.primary { color: #0d1117; } }
+  section { padding: 44px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -0.01em; margin: 0 0 14px; }
+  h3 { font-size: 18px; margin: 0 0 6px; }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card p { margin: 0; color: var(--dim); font-size: 15.5px; }
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; margin: 22px 0 8px; }
+  .scroll { overflow-x: auto; }
+  .scroll table.figures { min-width: 620px; }
+  td code { overflow-wrap: anywhere; }
+  .scroll .shot { min-width: 760px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 18px; font-size: 16px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 14px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .good { color: var(--good); font-weight: 700; }
+  .bad { color: var(--bad); font-weight: 700; }
+  .note { color: var(--dim); font-size: 15px; }
+  .ways { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); margin-top: 22px; }
+  .ways h3 { margin-bottom: 10px; }
+  .ways p { color: var(--dim); font-size: 15.5px; margin: 10px 0 0; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--dim); font-size: 15px; }
+  footer a { margin-right: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <a class="brand" href="./">
+    <svg width="30" height="30" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="28" fill="#0d1117"/><circle cx="64" cy="64" r="30" fill="none" stroke="#58a6ff" stroke-width="9"/><rect x="18" y="59.5" width="92" height="9" rx="4.5" fill="#f0f6fc"/></svg>
+    loadline
+  </a>
+  <nav aria-label="Main">
+    <a href="https://github.com/your_github_org/loadline/tree/main/docs">Docs</a>
+    <a href="https://github.com/your_github_org/loadline/releases">Releases</a>
+    <a href="https://github.com/your_github_org/loadline">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<div class="hero">
+  <h1>Find the load your service can take. Hold it there.</h1>
+  <p class="lede">loadline measures how much concurrent work a node can carry before it degrades, keeps the service at that line, and turns the excess away before it does damage. It reports one number for autoscaling. There is nothing to configure.</p>
+  <pre><code>loadline run --listen 8080 -- node server.js</code></pre>
+  <div class="cta">
+    <a class="button primary" href="https://github.com/your_github_org/loadline#start">Get started</a>
+    <a class="button" href="https://github.com/your_github_org/loadline/blob/main/docs/how-it-works.md">How it works</a>
+  </div>
+</div>
+
+<section aria-labelledby="why">
+  <h2 id="why">Overload is how small problems become incidents</h2>
+  <p>A service that takes more traffic than it can handle does not slow down gracefully. Latency climbs, callers time out and retry, memory fills with requests nobody is waiting for any more, and the node falls over. Its traffic moves to its neighbours, and they go the same way.</p>
+  <p>The usual protection is an autoscaler watching average CPU against a threshold somebody guessed. Too low, and you pay for idle machines. Too high, and the node is gone before the autoscaler notices.</p>
+  <div class="grid">
+    <div class="card"><h3>It holds the line</h3><p>Work beyond what the node can carry waits briefly and is then turned away cheaply, so what is accepted is served at normal speed.</p></div>
+    <div class="card"><h3>It tells the autoscaler</h3><p>The load factor is demand over measured capacity. "Keep nodes 70% full" is the same target for every service.</p></div>
+    <div class="card"><h3>It needs no tuning</h3><p>It starts by letting everything through, acts only on evidence, and keeps learning as the service changes.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="proof">
+  <h2 id="proof">The same overload, twice</h2>
+  <p>A real Node service on a real machine: 150 requests a second, then 800 (twice what it can serve) for 30 seconds, then 150 again. Clients give up after one second. First with loadline only watching, then with it in charge.</p>
+  <div class="scroll">
+    <img class="shot" src="assets/demo-latency.svg" width="1069" height="896" alt="Terminal output of two 55-second runs against the same service at twice its capacity. With loadline only watching, about half the requests fail. With loadline in charge, none fail: the excess is turned away and the rest are answered at normal latency.">
+  </div>
+  <p class="note"><a href="assets/demo-latency.txt">Read it as text.</a> Run it yourself: <code>mise run demo</code>.</p>
+  <div class="scroll">
+  <table class="figures">
+    <thead><tr><th>27,750 requests</th><th class="num">Answered in time</th><th class="num">Turned away</th><th class="num">Failed</th><th class="num">Median latency in the overload</th></tr></thead>
+    <tbody>
+      <tr><td>Watching only</td><td class="num">14,744</td><td class="num">0</td><td class="num bad">13,006</td><td class="num">190 ms</td></tr>
+      <tr><td>loadline in charge</td><td class="num">15,235</td><td class="num">12,515</td><td class="num good">0</td><td class="num">77 ms</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>When requests hold memory, the unprotected service runs out of it and crash-loops: 19 worker crashes, 24,243 failed requests. Under loadline: two crashes in the first second, while it learns where the cliff is, then none, and 68 failed requests. <a href="https://github.com/your_github_org/loadline/blob/main/docs/limitations.md">What it cannot do</a> is written down.</p>
+</section>
+
+<section aria-labelledby="how">
+  <h2 id="how">It knows when it is not the node's fault</h2>
+  <p>A limiter that only watches latency has a failure of its own: when a database gets slow, it lowers the limit, latency stays high, it lowers it again, and the service ends up doing nothing at all.</p>
+  <p>loadline judges every cut by what it bought. If lowering concurrency left throughput where it was, the node really was saturated. If throughput fell with the limit, the bottleneck is somewhere else, and loadline restores the limit and says so. The same test is applied to CPU and memory signals, so a noisy neighbour or a cache that fills memory by design does not make it shed.</p>
+  <div class="scroll">
+    <img class="shot" src="assets/status.svg" width="866" height="456" alt="Output of loadline status: load factor, the node's CPU and memory, one line per pool with its limit and latency, the worker processes, what each reports about itself, and the recent decisions with their reasons.">
+  </div>
+  <p class="note"><a href="assets/status.txt">Read it as text.</a> Every decision is listed with its reason.</p>
+</section>
+
+<section aria-labelledby="start">
+  <h2 id="start">Three ways in</h2>
+  <div class="ways">
+    <div>
+      <h3>Wrap the command</h3>
+      <pre><code>loadline run --listen 8080 -- node server.js</code></pre>
+      <p>Any HTTP service, in any language. loadline starts it (one worker per CPU for single-threaded runtimes such as Node), balances requests across the workers, and restarts those that die.</p>
+    </div>
+    <div>
+      <h3>Load the SDK</h3>
+      <pre><code>npm install @loadline/node
+node --require @loadline/node/register server.js</code></pre>
+      <p>For Node: paces queue consumers, and lets loadline see the event loop and the heap. No code changes.</p>
+    </div>
+    <div>
+      <h3>Run it alongside</h3>
+      <pre><code>loadline agent --listen 8080 --upstream 3000</code></pre>
+      <p>A sidecar in front of a service you cannot touch.</p>
+    </div>
+  </div>
+  <p style="margin-top:26px">To try it on something that matters, add <code>--observe-only</code>: everything is measured, nothing is limited, and the status shows each decision it would have made.</p>
+</section>
+
+<section aria-labelledby="scale">
+  <h2 id="scale">One number to scale on</h2>
+  <p>The load factor reads 0.5 when a node is half full, 1 when it is full, and 2 when twice as much work is arriving as it can take. It is exported for Prometheus, CloudWatch and StatsD, with ready-made manifests for the Kubernetes HorizontalPodAutoscaler, KEDA and ECS target tracking.</p>
+  <pre><code>metrics:
+  - type: Pods
+    pods:
+      metric: { name: loadline_load_factor }
+      target: { type: AverageValue, averageValue: 700m }</code></pre>
+</section>
+
+<section aria-labelledby="install">
+  <h2 id="install">Install</h2>
+  <table>
+    <tbody>
+      <tr><th scope="row">Shell</th><td><code>curl -fsSL https://raw.githubusercontent.com/your_github_org/loadline/main/install.sh | sh</code></td></tr>
+      <tr><th scope="row">Homebrew</th><td><code>brew install your_github_org/tap/loadline</code></td></tr>
+      <tr><th scope="row">npm</th><td><code>npm install @loadline/node</code></td></tr>
+      <tr><th scope="row">Container</th><td><code>COPY --from=ghcr.io/your_github_org/loadline:0.1 /loadline /usr/local/bin/loadline</code></td></tr>
+      <tr><th scope="row">Cargo</th><td><code>cargo install loadline --locked</code></td></tr>
+    </tbody>
+  </table>
+  <p class="note">One binary of 2 to 3 MB for Linux (x86_64 and arm64, statically linked) and macOS. Apache-2.0. Every release has checksums, a software bill of materials and build provenance. It collects nothing and sends nothing anywhere you did not configure.</p>
+</section>
+</main>
+
+<footer>
+  <a href="https://github.com/your_github_org/loadline">Source</a>
+  <a href="https://github.com/your_github_org/loadline/tree/main/docs">Documentation</a>
+  <a href="https://github.com/your_github_org/loadline/blob/main/SECURITY.md">Security</a>
+  <a href="https://github.com/your_github_org/loadline/blob/main/docs/compliance/README.md">Compliance</a>
+  <a href="https://github.com/your_github_org/loadline/blob/main/LICENSE">Apache-2.0</a>
+</footer>
+
+</div>
+</body>
+</html>

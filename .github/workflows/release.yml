@@ -1,0 +1,447 @@
+name: Release
+
+# Publishes a release once its pull request has been merged.
+#
+# A release is pending when the version in Cargo.toml has its section in
+# CHANGELOG.md and no tag yet; that is the state the release pull request
+# leaves the default branch in. Then, with nobody doing anything:
+#
+#   build      four binaries (Linux and macOS, x86_64 and arm64)
+#   github     tag, GitHub release with checksums, SBOM and build provenance
+#   container  multi-architecture image on ghcr.io (and Docker Hub, if set up)
+#   npm        the SDK and the binary packages          (if PUBLISH_NPM)
+#   crates     loadline-core and loadline on crates.io  (if PUBLISH_CRATES)
+#   homebrew   the formula in your tap                  (if HOMEBREW_TAP)
+#   action     the setup action in its own repository   (if SETUP_ACTION_REPO)
+#
+# The GitHub release and the container image need no setup. The other
+# channels are switched on with repository variables once their credentials
+# exist: docs/releasing.md.
+#
+# Every step checks what is already published and skips it, and every channel
+# is assembled from the files of the GitHub release. A release that stopped
+# half way is finished by re-running the failed jobs, or by starting this
+# workflow by hand.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+
+jobs:
+  plan:
+    name: Is there a release to make?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      ref: ${{ steps.plan.outputs.ref }}
+      released: ${{ steps.plan.outputs.released }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags tell what has been released
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            version="$(scripts/release-pending.sh --resume)"
+          else
+            version="$(scripts/release-pending.sh)"
+          fi
+          if [ -z "$version" ]; then
+            echo "Nothing to release: the version in Cargo.toml is not in CHANGELOG.md, or it is tagged already." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          wanted="$(sed -n 's#^repository = "https://github.com/\(.*\)"#\1#p' Cargo.toml)"
+          if [ "$wanted" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Cargo.toml names $wanted as the repository, and this is $GITHUB_REPOSITORY. Releases are published from the repository the manifest names (set it with: mise run identity -- <github-owner>)."
+            exit 1
+          fi
+          # The commit to release: the tag if there is one, this commit otherwise.
+          ref="$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || echo "$GITHUB_SHA")"
+          released=false
+          if [ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            released=true
+          fi
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+          {
+            echo "version=$version"
+            echo "ref=$ref"
+            echo "released=$released"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing v$version from $ref." | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        if: steps.plan.outputs.version != ''
+        with:
+          install_args: node
+      - name: The publisher is set
+        if: steps.plan.outputs.version != ''
+        run: mise run lint:identity
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: plan
+    if: needs.plan.outputs.version != '' && needs.plan.outputs.released != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          # Both Linux binaries are static and linked with the toolchain's own
+          # linker, so one machine builds them; the arm64 one is run below.
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04, runs-here: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04, runs-here: false }
+          - { target: aarch64-apple-darwin, os: macos-15, runs-here: true }
+          - { target: x86_64-apple-darwin, os: macos-15, runs-here: false }
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run dist -- "$TARGET"
+      - name: The binary runs
+        if: matrix.runs-here
+        run: |
+          "dist/bin/$TARGET/loadline" --version
+          "dist/bin/$TARGET/loadline" simulate overload > /dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/loadline-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: The arm64 Linux binary runs
+    needs: [plan, build]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-aarch64-unknown-linux-musl
+      - run: |
+          tar -xzf "loadline-$VERSION-aarch64-unknown-linux-musl.tar.gz"
+          cd "loadline-$VERSION-aarch64-unknown-linux-musl"
+          ./loadline --version
+          ./loadline simulate overload > /dev/null
+
+  github:
+    name: GitHub release
+    needs: [plan, build, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the tag and the release
+      id-token: write # sign the provenance attestation
+      attestations: write # store it
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      REF: ${{ needs.plan.outputs.ref }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums and bill of materials
+        run: |
+          (cd dist && sha256sum loadline-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
+          [ "$(wc -l < dist/SHA256SUMS)" -eq 4 ]
+          mise exec -- syft scan dir:. --exclude ./target --exclude ./dist -o "cyclonedx-json=dist/loadline-$VERSION.cdx.json"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/loadline-*.tar.gz
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mise exec -- scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
+          # A draft is what an interrupted attempt leaves behind.
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "v$VERSION" --yes
+          fi
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "v$VERSION" --target "$REF" --title "loadline $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}" \
+            dist/loadline-*.tar.gz dist/SHA256SUMS "dist/loadline-$VERSION.cdx.json"
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+  container:
+    name: Container image
+    needs: [plan, github]
+    if: always() && needs.plan.outputs.version != '' && (needs.github.result == 'success' || needs.plan.outputs.released == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # sign the provenance attestation
+      attestations: write # store it
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      REF: ${{ needs.plan.outputs.ref }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          install_args: gh jq
+      - name: The binaries of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise exec -- scripts/dist-from-release.sh "$VERSION"
+      - name: Build and push
+        id: push
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          # Optional second registry: variable DOCKERHUB_IMAGE (such as
+          # acme/loadline), secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
+          DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          image="ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          images=("$image")
+          if [ -n "$DOCKERHUB_IMAGE" ]; then
+            printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            images+=("docker.io/$DOCKERHUB_IMAGE")
+          fi
+
+          if docker buildx imagetools inspect "$image:$VERSION" >/dev/null 2>&1; then
+            echo "$image:$VERSION is already published." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          tags=()
+          for name in "${images[@]}"; do
+            tags+=(--tag "$name:$VERSION")
+            # A pre-release is reachable by its exact version only.
+            if [ "$PRERELEASE" != true ]; then
+              tags+=(--tag "$name:${VERSION%.*}" --tag "$name:latest")
+            fi
+          done
+          docker buildx create --use >/dev/null
+          docker buildx build --platform linux/amd64,linux/arm64 --push --provenance=false \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$REF" \
+            --metadata-file "$RUNNER_TEMP/image.json" "${tags[@]}" .
+          echo "digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/image.json")" >> "$GITHUB_OUTPUT"
+
+          docker run --rm "$image:$VERSION" --version
+          echo "Published $image:$VERSION" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: steps.push.outputs.digest != ''
+        with:
+          subject-name: ${{ steps.push.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  npm:
+    name: npm
+    needs: [plan, github]
+    if: always() && vars.PUBLISH_NPM == 'true' && needs.plan.outputs.version != '' && (needs.github.result == 'success' || needs.plan.outputs.released == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # npm provenance, and publishing without a token
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: The binaries of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise exec -- scripts/dist-from-release.sh "$VERSION"
+      - run: mise run npm:packages
+      - name: Publish
+        env:
+          # With a token: the secret NPM_TOKEN (needed for the first release,
+          # which creates the packages). Without: npm's trusted publishing,
+          # set up per package on npmjs.com for this workflow.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Provenance can only be generated from a public repository.
+          NPM_CONFIG_PROVENANCE: ${{ github.event.repository.private == false }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            # npm reads the token from the environment; it is not written down.
+            # shellcheck disable=SC2016
+            echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$RUNNER_TEMP/npmrc"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
+          fi
+          tag=latest
+          if [ "$PRERELEASE" = true ]; then tag=next; fi
+          # The binaries first: the SDK depends on them.
+          for package in linux-x64 linux-arm64 darwin-arm64 darwin-x64 node; do
+            name="$(jq -r .name "dist/npm/$package/package.json")"
+            if mise exec -- npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "$name@$VERSION is already published." | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            (cd "dist/npm/$package" && mise exec -- npm publish --access public --tag "$tag")
+            echo "Published $name@$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  crates:
+    name: crates.io
+    needs: [plan, github]
+    if: always() && vars.PUBLISH_CRATES == 'true' && needs.plan.outputs.version != '' && (needs.github.result == 'success' || needs.plan.outputs.released == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # publishing without a token
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      # With a token: the secret CARGO_REGISTRY_TOKEN (needed for the first
+      # release, which creates the crates). Without: crates.io's trusted
+      # publishing, set up per crate on crates.io for this workflow.
+      - name: Is there a token?
+        id: token
+        env:
+          TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: echo "present=$([ -n "$TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: trusted
+        if: steps.token.outputs.present == 'false'
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.trusted.outputs.token }}
+        run: |
+          # The library first: the binary depends on it.
+          for crate in loadline-core loadline; do
+            if out="$(mise exec -- cargo publish --locked -p "$crate" 2>&1)"; then
+              echo "Published $crate $VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+            elif printf '%s' "$out" | grep -Eq 'already (exists|uploaded)'; then
+              echo "$crate $VERSION is already published." | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              printf '%s\n' "$out"
+              exit 1
+            fi
+          done
+
+  homebrew:
+    name: Homebrew tap
+    needs: [plan, github]
+    # Variable HOMEBREW_TAP: the tap repository, such as acme/homebrew-tap.
+    # Secret HOMEBREW_TAP_TOKEN: a token that may push to it.
+    if: always() && vars.HOMEBREW_TAP != '' && needs.plan.outputs.version != '' && needs.plan.outputs.prerelease != 'true' && (needs.github.result == 'success' || needs.plan.outputs.released == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAP: ${{ vars.HOMEBREW_TAP }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          install_args: gh
+      - name: Update the formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          mise exec -- gh release download "v$VERSION" --dir "$RUNNER_TEMP" --pattern SHA256SUMS
+          git clone -q --depth 1 "https://x-access-token:$TAP_TOKEN@github.com/$TAP.git" "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Formula"
+          scripts/homebrew-formula.sh "$VERSION" "$RUNNER_TEMP/SHA256SUMS" > "$RUNNER_TEMP/tap/Formula/loadline.rb"
+          cd "$RUNNER_TEMP/tap"
+          git add Formula/loadline.rb
+          if git diff --cached --quiet; then
+            echo "The formula is already at $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "loadline $VERSION"
+          git push -q origin HEAD
+          echo "Published the formula: brew install $TAP/loadline" >> "$GITHUB_STEP_SUMMARY"
+
+  action:
+    name: Setup action
+    needs: [plan, github]
+    # Variable SETUP_ACTION_REPO: the repository that holds the action for the
+    # GitHub Marketplace, such as acme/setup-loadline (an action is listed
+    # from a repository of its own). Secret SETUP_ACTION_TOKEN: a token that
+    # may push to it and create releases there.
+    if: always() && vars.SETUP_ACTION_REPO != '' && needs.plan.outputs.version != '' && needs.plan.outputs.prerelease != 'true' && (needs.github.result == 'success' || needs.plan.outputs.released == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      ACTION_REPO: ${{ vars.SETUP_ACTION_REPO }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - name: Copy the action and release it
+        env:
+          GH_TOKEN: ${{ secrets.SETUP_ACTION_TOKEN }}
+        run: |
+          git clone -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$ACTION_REPO.git" "$RUNNER_TEMP/action"
+          cp packaging/setup-action/action.yml packaging/setup-action/README.md LICENSE NOTICE "$RUNNER_TEMP/action/"
+          cd "$RUNNER_TEMP/action"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "loadline $VERSION"
+            git push -q origin HEAD
+          fi
+          if gh release view "v$VERSION" --repo "$ACTION_REPO" >/dev/null 2>&1; then
+            echo "$ACTION_REPO v$VERSION is already published." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh release create "v$VERSION" --repo "$ACTION_REPO" --target "$(git rev-parse HEAD)" --title "v$VERSION" \
+            --notes "Released with loadline $VERSION: https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
+          echo "Published $ACTION_REPO@v$VERSION" >> "$GITHUB_STEP_SUMMARY"

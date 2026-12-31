@@ -1,0 +1,8 @@
+# The image is assembled from prebuilt binaries: nothing else is sent to the
+# builder.
+*
+!dist/docker
+!packaging/docker
+!LICENSE
+!NOTICE
+!THIRD_PARTY_NOTICES.md

@@ -1,0 +1,36 @@
+$ loadline simulate overload
+overload: Twice the capacity for a minute (t=30..90), then back to normal.
+Service: 8 CPUs, 10 ms of CPU and 40 ms of dependency time per request; it peaks near 800 requests/s.
+
+               |           without loadline |             with loadline (balanced profile)
+    t  offered |   good/s   lat ms inflight |   good/s   shed/s   lat ms inflight    limit
+  10s      412 |      410       41       29 |      410        0       41       29     none
+  20s      410 |      410       42       33 |      410        0       42       33     none
+  30s      396 |      396       41       37 |      396        0       41       37     none
+  40s     1598 |       28      482    15832 |      692      903      173      662   47-122
+  50s     1618 |        0    14631    31938 |      729      890       49       46    40-47
+  60s     1618 |        0        0    48084 |      701      917       45       41    38-41
+  70s     1604 |        0        0    63913 |      710      893       45       42    39-42
+  80s     1600 |        0        0    80056 |      708      892       45       40    39-40
+  90s     1607 |        0        0    96050 |      702      904       45       41    38-42
+ 100s      399 |        0        0   100021 |      401        0       42       34       44
+ 110s      406 |        0        0   103962 |      407        0       41       29       44
+ 120s      394 |        0        0   107889 |      394        0       42       30       44
+
+Requests answered in time: 12441 without loadline, 66710 with it.
+Process crashes:           0 without loadline, 0 with it.
+
+What loadline did:
+    30.5s  limit unlimited -> 123: latency 169.4ms over threshold 72.1ms (baseline 36.1ms)
+    32.8s  limit 123 -> 55: latency 161.8ms over threshold 72.1ms (baseline 36.1ms)
+    35.0s  limit 55 -> 52: cpu pressure 1.05
+    37.0s  limit 52 -> 49: cpu pressure 1.05
+    39.0s  limit 49 -> 47: cpu pressure 1.05
+    41.0s  limit 47 -> 45: cpu pressure 1.05
+    43.0s  limit 45 -> 43: cpu pressure 1.04
+    49.8s  limit 43 -> 41: cpu pressure 1.05
+    54.8s  limit 41 -> 39: cpu pressure 1.05
+    57.5s  recovered at limit 38
+    59.2s  limit 41 -> 40: cpu pressure 1.04
+    62.0s  recovered at limit 39
+  ... and 7 more adjustments

@@ -1,0 +1,122 @@
+# A service that starts under loadline: `loadline run` is the container's
+# command, and the service is what it starts. This is the recommended way to
+# run it, because loadline then sees the CPU and memory limits of the very
+# container the service runs in, and can restart a worker that dies.
+#
+# The image is your own, with the loadline binary copied in:
+# deploy/docker/Dockerfile.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  labels:
+    app: orders
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+      annotations:
+        # For a Prometheus that discovers pods by annotation. With the
+        # Prometheus Operator, use podmonitor.yaml instead.
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9191"
+        prometheus.io/path: /metrics
+    spec:
+      # Longer than LOADLINE_GRACE, so that requests in flight can finish.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: orders
+          image: registry.example/orders:1.0.0
+          command: ["loadline", "run", "--"]
+          args: ["node", "server.js"]
+          env:
+            - name: LOADLINE_LISTEN
+              value: "8080"
+            # The kubelet and Prometheus reach the admin port from outside
+            # the pod. It has no authentication: do not expose it in a
+            # Service.
+            - name: LOADLINE_ADMIN
+              value: 0.0.0.0:9191
+            - name: LOADLINE_PROFILE
+              value: latency
+            - name: LOADLINE_NAME
+              value: orders
+            - name: LOADLINE_LOG_FORMAT
+              value: json
+            - name: LOADLINE_GRACE
+              value: 20s
+            # What loadline has learned survives a restart of the container.
+            - name: LOADLINE_STATE_FILE
+              value: /var/run/loadline/state.json
+            - name: LOADLINE_SOCKET
+              value: /var/run/loadline/loadline.sock
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: loadline
+              containerPort: 9191
+          # Ready until loadline is asked to stop; then it reports 503 while
+          # the work in flight finishes, and the pod leaves the Service.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: loadline
+            periodSeconds: 5
+          # The service's own health check, through loadline. Requests from
+          # the kubelet are let in ahead of other traffic, so an overloaded
+          # pod is not restarted for being busy.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 6
+          # Kubernetes takes a moment to stop sending traffic to a pod it is
+          # stopping. Wait for that before loadline stops accepting.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          # loadline reads these from the container's cgroup. They are the
+          # only capacity configuration there is.
+          resources:
+            requests:
+              cpu: "1"
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: loadline
+              mountPath: /var/run/loadline
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: loadline
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  selector:
+    app: orders
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

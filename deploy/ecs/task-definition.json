@@ -1,0 +1,41 @@
+{
+  "family": "orders",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "containerDefinitions": [
+    {
+      "name": "orders",
+      "image": "registry.example/orders:1.0.0",
+      "essential": true,
+      "entryPoint": ["loadline", "run", "--"],
+      "command": ["node", "server.js"],
+      "portMappings": [{ "containerPort": 8080, "protocol": "tcp" }],
+      "environment": [
+        { "name": "LOADLINE_LISTEN", "value": "8080" },
+        { "name": "LOADLINE_PROFILE", "value": "latency" },
+        { "name": "LOADLINE_NAME", "value": "orders" },
+        { "name": "LOADLINE_LOG_FORMAT", "value": "json" },
+        { "name": "LOADLINE_EMIT", "value": "emf" },
+        { "name": "LOADLINE_EMIT_INTERVAL", "value": "10s" },
+        { "name": "LOADLINE_GRACE", "value": "20s" }
+      ],
+      "stopTimeout": 30,
+      "healthCheck": {
+        "command": ["CMD", "node", "-e", "fetch('http://127.0.0.1:9191/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"],
+        "interval": 10,
+        "timeout": 2,
+        "retries": 3
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/orders",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "orders"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# The service under loadline, with the limits a container would have in
+# production. loadline reads them from the cgroup; nothing tells it.
+#
+#   docker compose -f deploy/docker/compose.yaml up --build
+#   curl localhost:8080/            # the service, through loadline
+#   curl localhost:9191/status      # what loadline is doing
+
+services:
+  orders:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    environment:
+      # Reachable from outside the container. Keep it on a private network:
+      # it has no authentication.
+      LOADLINE_ADMIN: 0.0.0.0:9191
+    ports:
+      - "8080:8080"
+      - "127.0.0.1:9191:9191"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9191/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 2s
+    stop_grace_period: 30s

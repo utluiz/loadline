@@ -1,0 +1,207 @@
+# Every tool this repository needs, at the version it needs, and every task of
+# the development loop. Locally and in CI the same file is used:
+#
+#   mise install        # once; tools live in mise's shared store, not in the repo
+#   mise tasks          # what there is to run
+#   mise run ci         # everything CI checks
+#
+# https://mise.jdx.dev
+
+min_version = "2025.1.0"
+
+[settings]
+# Exact versions and checksums of what the ranges below resolved to.
+lockfile = true
+
+[tools]
+# Rust comes from rustup underneath, so toolchains are shared with every other
+# project on the machine. The Linux targets are what releases are built for;
+# they link with the toolchain's own linker (.cargo/config.toml), so building
+# them needs nothing else, on any machine.
+rust = { version = "1.101.0", components = "clippy,rustfmt", targets = "x86_64-unknown-linux-musl,aarch64-unknown-linux-musl" }
+node = "24"
+
+# Checks.
+actionlint = "1"
+shellcheck = "0.11"
+typos = "1"
+zizmor = "1"
+"cargo:cargo-deny" = "0.18"
+
+# Pictures: SVG to PNG, for the places that do not take SVG.
+resvg = "0"
+
+# Releases.
+gh = "2"
+git-cliff = "2"
+syft = "1"
+jq = "1"
+
+[env]
+# Reproducible archives and no surprises from a developer's locale.
+LC_ALL = "C"
+CARGO_TERM_COLOR = "always"
+
+# ---------------------------------------------------------------- build ----
+
+[tasks.build]
+description = "Build the release binary (target/release/loadline)"
+run = "cargo build --release --locked -p loadline"
+
+[tasks."rust:targets"]
+description = "Make sure the Linux targets are installed for the pinned toolchain"
+hide = true
+run = "rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl"
+
+[tasks."build:linux"]
+description = "Cross-compile the static Linux binaries (x86_64 and aarch64)"
+depends = ["rust:targets"]
+run = "cargo build --release --locked -p loadline --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl"
+
+[tasks."check:linux"]
+description = "Compile and lint the Linux-only code, tests included, from any machine"
+depends = ["rust:targets"]
+run = "cargo clippy --locked --workspace --all-targets --target x86_64-unknown-linux-musl -- -D warnings"
+
+# ----------------------------------------------------------------- test ----
+
+[tasks."test:core"]
+description = "Limiter, pressure signals and the simulator scenarios"
+run = "cargo test --locked -p loadline-core --release"
+
+[tasks."test:agent"]
+description = "Proxy, supervisor, SDK socket, metrics"
+run = "cargo test --locked -p loadline"
+
+[tasks."test:sdk"]
+description = "Node SDK, including runs against the real binary"
+depends = ["build"]
+dir = "sdk/node"
+run = "node --test test/*.test.js"
+
+[tasks."test:container"]
+description = "Run loadline under container CPU and memory limits (needs Docker)"
+run = "scripts/container-smoke.sh"
+
+[tasks.test]
+description = "All tests"
+depends = ["test:core", "test:agent", "test:sdk"]
+
+[tasks.demo]
+description = "Overload a real service with and without loadline (latency | memory)"
+depends = ["build"]
+run = "node examples/demo.js"
+
+[tasks.simulate]
+description = "Run a simulated overload scenario (pass a scenario name, or none to list them)"
+run = "cargo run --release --locked -q -p loadline -- simulate"
+
+# ----------------------------------------------------------------- lint ----
+
+[tasks.fmt]
+description = "Format the Rust code"
+run = "cargo fmt --all"
+
+[tasks."lint:rust"]
+description = "rustfmt and clippy, warnings are errors"
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --locked --workspace --all-targets -- -D warnings",
+]
+
+[tasks."lint:node"]
+description = "Syntax-check the SDK and the examples"
+run = "node scripts/check-js.mjs"
+
+[tasks."lint:shell"]
+description = "shellcheck every script"
+run = "shellcheck scripts/*.sh install.sh"
+
+[tasks."lint:actions"]
+description = "actionlint and zizmor on the workflows"
+run = ["actionlint", "zizmor --offline .github packaging/setup-action"]
+
+[tasks."lint:spelling"]
+description = "Spell-check code and docs"
+run = "typos"
+
+[tasks."lint:links"]
+description = "Check that links between the docs, and their anchors, resolve"
+run = "node scripts/check-links.mjs"
+
+[tasks."lint:identity"]
+description = "Report placeholders that `mise run identity` has not replaced yet"
+run = "node scripts/set-identity.mjs --check"
+
+[tasks.lint]
+description = "All linters"
+depends = ["lint:rust", "lint:node", "lint:shell", "lint:actions", "lint:spelling", "lint:links"]
+
+[tasks.deny]
+description = "Licences, advisories and sources of every dependency"
+run = "cargo deny check"
+
+[tasks.ci]
+description = "Everything CI checks on a pull request"
+depends = ["lint", "test", "deny"]
+
+# -------------------------------------------------------------- release ----
+
+[tasks.dist]
+description = "Build the release archives for one target into dist/ (pass the target triple)"
+run = "scripts/dist.sh"
+
+[tasks."npm:packages"]
+description = "Assemble the npm packages from dist/ into dist/npm/"
+run = "node scripts/npm-packages.mjs"
+
+[tasks.notices]
+description = "Regenerate THIRD_PARTY_NOTICES.md from the dependency tree"
+run = "scripts/third-party-notices.sh"
+
+[tasks.changelog]
+description = "Print the changelog entry for unreleased commits"
+run = "git cliff --unreleased --strip all"
+
+[tasks."release:prepare"]
+description = "Set the version everywhere and write the changelog (pass the version, or major|minor|patch)"
+run = "scripts/prepare-release.sh"
+
+[tasks."release:pending"]
+description = "Print the version that is merged and waiting to be published, if any"
+run = "scripts/release-pending.sh"
+
+[tasks."release:notes"]
+description = "Print the notes of a release (pass the version)"
+run = "scripts/release-notes.sh"
+
+[tasks."release:formula"]
+description = "Print the Homebrew formula of a release (pass the version and its SHA256SUMS file)"
+run = "scripts/homebrew-formula.sh"
+
+[tasks."github:setup"]
+description = "Configure the GitHub repository the way the workflows expect (prints unless given --apply)"
+run = "scripts/github-setup.sh"
+
+[tasks.identity]
+description = "Set the GitHub owner, npm scope and contact address everywhere (run once)"
+run = "node scripts/set-identity.mjs"
+
+[tasks.names]
+description = "Check that the crate, npm and container names are still free"
+run = "scripts/check-names.sh"
+
+# ----------------------------------------------------------------- docs ----
+
+[tasks.screenshots]
+description = "Regenerate the terminal screenshots in docs/assets from real runs (pass `demo` for the two long ones)"
+depends = ["build"]
+run = "node scripts/screenshots.mjs"
+
+[tasks.assets]
+description = "Render the PNG versions of the logo and the social preview (pass --all for the screenshots too)"
+run = "scripts/render-assets.sh"
+
+[tasks.site]
+description = "Serve the landing page at http://127.0.0.1:4173"
+run = "node scripts/serve-site.mjs"

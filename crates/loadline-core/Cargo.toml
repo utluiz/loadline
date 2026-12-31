@@ -1,0 +1,16 @@
+[package]
+name = "loadline-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Control algorithms behind loadline: adaptive concurrency limiting, pressure signals and a simulator. No I/O, no dependencies."
+keywords = ["overload", "load-shedding", "backpressure", "concurrency", "simulation"]
+categories = ["algorithms", "simulation"]
+readme = "README.md"
+
+[dependencies]
+
+[lints]
+workspace = true

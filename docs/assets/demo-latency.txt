@@ -1,0 +1,40 @@
+$ node examples/demo.js latency
+latency (profile balanced): Two workers that each handle about 200 requests/s. 150/s for 10 s, 800/s (twice the capacity) for 30 s, 150/s for 15 s. Clients give up after 1 s.
+
+--- loadline watching only (--observe-only) ---
+    t  offered   ok/s  shed/s  failed/s  p50 ms  p99 ms  limit   load
+   5s      150    149       0         0      28      37   none   0.01
+  10s      150    150       0         0      28      35   none   0.01
+  15s      800    378       0       405     186     302   none   1.06
+  20s      800    362       0       439     198     241   none   1.93
+  25s      800    374       0       426     190     212   none   2.33
+  30s      800    374       0       426     195     207   none   2.49
+  35s      800    346       0       456     199     312   none   2.55
+  40s      800    353       0       447     186     291   none   2.57
+  45s      150    162       0         3      29     202   none   1.83
+  50s      150    150       0         0      28      34   none   1.07
+  55s      150    150       0         0      28      34   none   0.71
+  55s        0      1       0         0      30      32   none   0.65
+
+--- loadline in charge ---
+    t  offered   ok/s  shed/s  failed/s  p50 ms  p99 ms  limit   load
+   5s      150    149       0         0      28      34   none   0.01
+  10s      150    150       0         0      28      33   none   0.01
+  15s      800    346     451         0      84     455     14   1.18
+  20s      800    371     427         0      67      76     19   1.83
+  25s      800    394     406         0      76      83     21   1.98
+  30s      800    396     404         0      77      82     21   2.01
+  35s      800    392     407         0      79      86     21   2.02
+  40s      800    392     408         0      79      86     21   2.03
+  45s      150    155       0         0      28      81     21   0.99
+  50s      150    150       0         0      27      35     21   0.51
+  55s      150    150       0         0      28      33     21   0.31
+  55s        0      1       0         0      29      30     21   0.26
+
+watching only      answered in time  14744 of 27750   turned away      0   failed  13006   p99  262 ms   worker crashes 0
+in charge          answered in time  15235 of 27750   turned away  12515   failed      0   p99  217 ms   worker crashes 0
+
+What loadline did:
+  [http] limit unlimited -> 31: latency 75.9ms over threshold 54.7ms (baseline 27.3ms)
+  [http] limit 31 -> 21: latency 83.7ms over threshold 54.7ms (baseline 27.3ms)
+  [http] limit 21 -> 14: latency 56.9ms over threshold 54.7ms (baseline 27.3ms)

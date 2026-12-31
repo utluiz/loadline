@@ -1,0 +1,18 @@
+# Spell-checking for code and docs. https://github.com/crate-ci/typos
+
+[files]
+extend-exclude = ["Cargo.lock", "mise.lock", "THIRD_PARTY_NOTICES.md", "LICENSE", "CODE_OF_CONDUCT.md"]
+
+[default]
+extend-ignore-re = [
+  # Command-line flags.
+  "grep -[A-Za-z]+",
+]
+
+[default.extend-words]
+# Howard Hinnant's date algorithm: day of era, year of era.
+doe = "doe"
+yoe = "yoe"
+# Short for threshold in the limiter; a field of mach_timebase_info.
+thr = "thr"
+numer = "numer"

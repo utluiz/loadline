@@ -1,0 +1,88 @@
+# loadline next to a service that cannot be started by it: a second container
+# in the pod takes the traffic and passes it on.
+#
+# Prefer deployment.yaml where you can. A sidecar is a different container,
+# so the CPU and memory it reads are its own, not the service's, and it
+# cannot restart the service. What it still does: limits concurrency from
+# latency, sheds, and reports the load factor. With the SDK in the service
+# (the shared socket below), it also sees the service's event loop and heap.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  labels:
+    app: orders
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      terminationGracePeriodSeconds: 30
+      # The socket is private to its owner, so both containers run as the
+      # same user.
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+      containers:
+        - name: orders
+          image: registry.example/orders:1.0.0
+          env:
+            - name: PORT
+              value: "3000"
+            # Where the SDK (@loadline/node) finds the agent.
+            - name: LOADLINE_SOCKET
+              value: /var/run/loadline/loadline.sock
+            - name: NODE_OPTIONS
+              value: --require @loadline/node/register
+          volumeMounts:
+            - name: loadline
+              mountPath: /var/run/loadline
+        - name: loadline
+          image: ghcr.io/your_github_org/loadline:0.1
+          args: ["agent", "--listen", "8080", "--upstream", "3000"]
+          env:
+            - name: LOADLINE_ADMIN
+              value: 0.0.0.0:9191
+            - name: LOADLINE_PROFILE
+              value: latency
+            - name: LOADLINE_NAME
+              value: orders
+            - name: LOADLINE_LOG_FORMAT
+              value: json
+            - name: LOADLINE_SOCKET
+              value: /var/run/loadline/loadline.sock
+            - name: LOADLINE_STATE_FILE
+              value: /var/run/loadline/state.json
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: loadline
+              containerPort: 9191
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: loadline
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: loadline
+              mountPath: /var/run/loadline
+      volumes:
+        - name: loadline
+          emptyDir: {}

@@ -1,0 +1,42 @@
+$ node examples/demo.js memory
+memory (profile balanced): The same service and traffic, but every request in flight holds about 4 MB and each worker has a 64 MB heap. The loadline SDK is preloaded into the workers, so their heap is visible.
+
+--- loadline watching only (--observe-only) ---
+    t  offered   ok/s  shed/s  failed/s  p50 ms  p99 ms  limit   load
+   5s      150    149       0         0      28      34   none   0.19
+  10s      150    150       0         0      29      34   none   0.27
+  15s      800     75       0       697      78     516   none   1.47
+  20s      800     14       0       734      79     507   none   1.66
+  25s      800      4       0       849     249     586   none   0.98
+  30s      800     11       0       736      78     730   none   0.83
+  35s      800      0       0       800       0       0   none   0.41
+  40s      800     14       0       786      83     565   none   0.57
+  45s      150      0       0       216       0       0   none   0.30
+  50s      150    134       0        30      29     403   none   0.48
+  55s      150    150       0         0      28      32   none   0.70
+  55s        0      1       0         0      28      29   none   0.71
+
+--- loadline in charge ---
+    t  offered   ok/s  shed/s  failed/s  p50 ms  p99 ms  limit   load
+   5s      150    149       0         0      28      35   none   0.20
+  10s      150    150       0         0      29      35   none   0.28
+  15s      800    304     479        14      56     205     15   1.44
+  20s      800    331     468         0      74      85     18   2.05
+  25s      800    335     465         0      80      88     18   2.27
+  30s      800    312     490         0      79      92     12   2.38
+  35s      800    286     515         0      61     105     10   2.59
+  40s      800    318     480         0      60      73     16   2.59
+  45s      150    153       0         0      29      71     17   1.29
+  50s      150    150       0         0      29      38     17   0.68
+  55s      150    150       0         0      28      34     17   0.45
+  55s        0      1       0         0      30      32     17   0.39
+
+watching only      answered in time   3507 of 27750   turned away      0   failed  24243   p99  428 ms   worker crashes 19
+in charge          answered in time  13197 of 27750   turned away  14485   failed     68   p99   93 ms   worker crashes 2
+
+What loadline did:
+  [http] limit unlimited -> 35: process died with 70 in flight
+  [http] limit 35 -> 18: process died with 35 in flight
+  [http] limit 18 -> 11: latency 58.1ms over threshold 54.8ms (baseline 27.4ms)
+  [http] limit 18 -> 13: latency 55.7ms over threshold 54.8ms (baseline 27.4ms)
+  [http] limit 15 -> 11: heap pressure 1.28

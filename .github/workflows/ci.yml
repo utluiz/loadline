@@ -1,0 +1,173 @@
+name: CI
+
+# Everything a change has to pass. The jobs call `mise run <task>`, so what
+# runs here is exactly what `mise run ci` runs on a laptop.
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  # Started by the release pull request workflow: a pull request opened by a
+  # workflow does not trigger `pull_request` runs on its own.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: Formatting, clippy, scripts, workflows, spelling
+        run: mise run lint
+      - name: Linux-only code, tests included
+        run: mise run check:linux
+      - name: Licences, advisories and sources of dependencies
+        run: mise run deny
+      - name: Third-party notices are up to date
+        run: mise run notices -- --check
+      - name: One version everywhere
+        run: mise run npm:packages -- --check
+
+  test:
+    name: Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64, os: ubuntu-24.04 }
+          - { name: Linux arm64, os: ubuntu-24.04-arm }
+          - { name: macOS arm64, os: macos-15 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run test
+
+  sdk:
+    name: SDK on Node ${{ matrix.node }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The version in mise.toml is covered by the test job.
+        node: ["18", "20", "22"]
+    env:
+      MISE_NODE_VERSION: ${{ matrix.node }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run test:sdk
+
+  msrv:
+    name: Oldest supported Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version Cargo.toml promises
+        id: msrv
+        run: echo "version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        env:
+          MISE_RUST_VERSION: ${{ steps.msrv.outputs.version }}
+      - run: mise exec -- cargo check --locked --workspace --all-targets
+        env:
+          MISE_RUST_VERSION: ${{ steps.msrv.outputs.version }}
+
+  container:
+    name: Under container limits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: loadline sees the CPU and memory limits of its container
+        run: mise run test:container
+
+  demo:
+    name: Real overload, with and without loadline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: More traffic than the CPU can serve
+        run: mise run demo -- latency --assert | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Requests that hold memory
+        run: mise run demo -- memory --assert | tee -a "$GITHUB_STEP_SUMMARY"
+
+  package:
+    name: Release dry run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: Linux archives
+        run: |
+          mise run dist -- x86_64-unknown-linux-musl
+          mise run dist -- aarch64-unknown-linux-musl
+          dist/bin/x86_64-unknown-linux-musl/loadline --version
+      - name: Container image for both architectures
+        run: |
+          docker buildx create --use >/dev/null
+          docker buildx build --platform linux/amd64,linux/arm64 .
+          docker buildx build --load --tag loadline:ci .
+          docker run --rm loadline:ci --version
+      - name: Crates package, and build from what would be uploaded
+        run: mise exec -- cargo package --locked --workspace
+      - name: npm packages hold what they should
+        run: |
+          mise run npm:packages -- --available
+          for package in dist/npm/*/; do
+            (cd "$package" && mise exec -- npm pack --dry-run --json) > "$RUNNER_TEMP/pack.json"
+            jq -e '.[0].files | map(.path) | index("LICENSE") != null and (map(select(startswith("test/"))) | length == 0)' "$RUNNER_TEMP/pack.json" > /dev/null
+            jq -r '.[0] | "\(.name)@\(.version): \(.files | length) files, \(.unpackedSize) bytes"' "$RUNNER_TEMP/pack.json"
+          done
+
+  # One status to require in branch protection, whatever the jobs above are
+  # called next month.
+  ci:
+    name: CI
+    if: always()
+    needs: [lint, test, sdk, msrv, container, demo, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

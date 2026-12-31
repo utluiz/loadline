@@ -1,0 +1,19 @@
+# Values for the prometheus-adapter Helm chart that put loadline_load_factor
+# into the custom metrics API, where the HorizontalPodAutoscaler reads it.
+#
+#   helm upgrade --install prometheus-adapter prometheus-community/prometheus-adapter \
+#     -f deploy/kubernetes/prometheus-adapter.yaml
+
+rules:
+  custom:
+    - seriesQuery: 'loadline_load_factor{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: { resource: namespace }
+          pod: { resource: pod }
+      name:
+        matches: loadline_load_factor
+        as: loadline_load_factor
+      # The highest reading of the last minute: a pod that was just overloaded
+      # still counts as overloaded when the autoscaler looks.
+      metricsQuery: max_over_time(<<.Series>>{<<.LabelMatchers>>}[1m])

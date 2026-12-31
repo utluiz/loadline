@@ -1,0 +1,32 @@
+# Dependency updates arrive as pull requests, grouped so that a week of
+# releases is one review, and titled so that the changelog picks up the ones
+# users care about (Rust dependencies) and leaves out the rest.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    # A release has to be a week old before it is proposed: time for a bad
+    # one to be noticed and withdrawn. Security updates are not held back.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      rust:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /packaging/setup-action
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,53 @@
+name: Release pull request
+
+# Keeps one pull request open that, when merged, releases what has landed on
+# the default branch since the last release: the next version (worked out
+# from the commit messages), the changelog and the third-party notices.
+#
+# Run it by hand to choose the version yourself.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release: auto (from the commits), major, minor, patch, or a version such as 1.0.0"
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+
+jobs:
+  prepare:
+    name: Open or update
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the release branch
+      pull-requests: write # open and edit the pull request
+      actions: write # start CI on the branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the changelog is written from the history
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: Prepare the release and its pull request
+        env:
+          # A token of your own (a fine-grained token or a GitHub App token
+          # with contents and pull requests write access) makes the pull
+          # request start workflows like any other. Without one, the
+          # workflow's token is used and CI is started explicitly.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          DISPATCH_CI: ${{ secrets.RELEASE_TOKEN == '' && '1' || '0' }}
+          BASE: ${{ github.event.repository.default_branch }}
+          WANT: ${{ inputs.version || 'auto' }}
+        run: mise exec -- scripts/release-pr.sh "$WANT"

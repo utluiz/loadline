@@ -1,0 +1,14 @@
+# Prometheus Operator: scrape loadline's metrics from every pod of the service.
+
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: orders-loadline
+spec:
+  selector:
+    matchLabels:
+      app: orders
+  podMetricsEndpoints:
+    - port: loadline
+      path: /metrics
+      interval: 15s

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1077" height="936" viewBox="0 0 1077 936" role="img" aria-label="node examples/demo.js memory">
+  <title>node examples/demo.js memory</title>
+  <rect width="1077" height="936" rx="10" fill="#0d1117"/>
+  <path d="M0 10a10 10 0 0 1 10-10h1057a10 10 0 0 1 10 10v26H0z" fill="#161b22"/>
+  <circle cx="20" cy="18" r="6" fill="#f85149"/><circle cx="40" cy="18" r="6" fill="#d29922"/><circle cx="60" cy="18" r="6" fill="#3fb950"/>
+  <text x="538.5" y="23" fill="#8b949e" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle">node examples/demo.js memory</text>
+  <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
+    <text x="24" y="64" fill="#58a6ff" xml:space="preserve" style="white-space:pre">$ node examples/demo.js memory</text>
+    <text x="24" y="84" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">memory (profile balanced): The same service and traffic, but every request in flight holds about 4 MB and each worker has</text>
+    <text x="24" y="104" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">a 64 MB heap. The loadline SDK is preloaded into the workers, so their heap is visible.</text>
+    <text x="24" y="124" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
+    <text x="24" y="144" fill="#8b949e" xml:space="preserve" style="white-space:pre">--- loadline watching only (--observe-only) ---</text>
+    <text x="24" y="164" fill="#8b949e" xml:space="preserve" style="white-space:pre">    t  offered   ok/s  shed/s  failed/s  p50 ms  p99 ms  limit   load</text>
+    <text x="24" y="184" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">   5s      150    149       0         0      28      34   none   0.19</text>
+    <text x="24" y="204" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  10s      150    150       0         0      29      34   none   0.27</text>
+    <text x="24" y="224" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  15s      800     75       0       697      78     516   none   1.47</text>
+    <text x="24" y="244" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  20s      800     14       0       734      79     507   none   1.66</text>
+    <text x="24" y="264" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  25s      800      4       0       849     249     586   none   0.98</text>
+    <text x="24" y="284" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  30s      800     11       0       736      78     730   none   0.83</text>
+    <text x="24" y="304" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  35s      800      0       0       800       0       0   none   0.41</text>
+    <text x="24" y="324" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  40s      800     14       0       786      83     565   none   0.57</text>
+    <text x="24" y="344" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  45s      150      0       0       216       0       0   none   0.30</text>
+    <text x="24" y="364" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  50s      150    134       0        30      29     403   none   0.48</text>
+    <text x="24" y="384" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  55s      150    150       0         0      28      32   none   0.70</text>
+    <text x="24" y="404" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  55s        0      1       0         0      28      29   none   0.71</text>
+    <text x="24" y="424" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
+    <text x="24" y="444" fill="#8b949e" xml:space="preserve" style="white-space:pre">--- loadline in charge ---</text>
+    <text x="24" y="464" fill="#8b949e" xml:space="preserve" style="white-space:pre">    t  offered   ok/s  shed/s  failed/s  p50 ms  p99 ms  limit   load</text>
+    <text x="24" y="484" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">   5s      150    149       0         0      28      35   none   0.20</text>
+    <text x="24" y="504" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  10s      150    150       0         0      29      35   none   0.28</text>
+    <text x="24" y="524" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  15s      800    304     479        14      56     205     15   1.44</text>
+    <text x="24" y="544" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  20s      800    331     468         0      74      85     18   2.05</text>
+    <text x="24" y="564" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  25s      800    335     465         0      80      88     18   2.27</text>
+    <text x="24" y="584" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  30s      800    312     490         0      79      92     12   2.38</text>
+    <text x="24" y="604" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  35s      800    286     515         0      61     105     10   2.59</text>
+    <text x="24" y="624" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  40s      800    318     480         0      60      73     16   2.59</text>
+    <text x="24" y="644" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  45s      150    153       0         0      29      71     17   1.29</text>
+    <text x="24" y="664" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  50s      150    150       0         0      29      38     17   0.68</text>
+    <text x="24" y="684" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  55s      150    150       0         0      28      34     17   0.45</text>
+    <text x="24" y="704" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  55s        0      1       0         0      30      32     17   0.39</text>
+    <text x="24" y="724" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
+    <text x="24" y="744" fill="#d29922" xml:space="preserve" style="white-space:pre">watching only      answered in time   3507 of 27750   turned away      0   failed  24243   p99  428 ms   worker crashes 19</text>
+    <text x="24" y="764" fill="#3fb950" xml:space="preserve" style="white-space:pre">in charge          answered in time  13197 of 27750   turned away  14485   failed     68   p99   93 ms   worker crashes 2</text>
+    <text x="24" y="784" fill="#8b949e" xml:space="preserve" style="white-space:pre"> </text>
+    <text x="24" y="804" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">What loadline did:</text>
+    <text x="24" y="824" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  [http] limit unlimited -&gt; 35: process died with 70 in flight</text>
+    <text x="24" y="844" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  [http] limit 35 -&gt; 18: process died with 35 in flight</text>
+    <text x="24" y="864" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  [http] limit 18 -&gt; 11: latency 58.1ms over threshold 54.8ms (baseline 27.4ms)</text>
+    <text x="24" y="884" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  [http] limit 18 -&gt; 13: latency 55.7ms over threshold 54.8ms (baseline 27.4ms)</text>
+    <text x="24" y="904" fill="#c9d1d9" xml:space="preserve" style="white-space:pre">  [http] limit 15 -&gt; 11: heap pressure 1.28</text>
+  </g>
+</svg>

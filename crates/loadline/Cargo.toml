@@ -1,0 +1,44 @@
+[package]
+name = "loadline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "../../README.md"
+
+[[bin]]
+name = "loadline"
+path = "src/main.rs"
+
+[dependencies]
+loadline-core.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "signal", "process", "macros"] }
+hyper = { version = "1", features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1", features = ["tokio", "client-legacy", "http1"] }
+http-body-util = "0.1"
+bytes = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive", "env"] }
+libc = "0.2"
+
+[lints]
+workspace = true
+
+# `cargo binstall loadline` fetches the release binary instead of compiling.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/loadline-{ version }-{ target }.tar.gz"
+bin-dir = "loadline-{ version }-{ target }/{ bin }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/loadline-{ version }-x86_64-unknown-linux-musl.tar.gz"
+bin-dir = "loadline-{ version }-x86_64-unknown-linux-musl/{ bin }"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/loadline-{ version }-aarch64-unknown-linux-musl.tar.gz"
+bin-dir = "loadline-{ version }-aarch64-unknown-linux-musl/{ bin }"

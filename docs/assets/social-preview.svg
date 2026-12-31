@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="loadline: find the load your service can take, and hold it there">
+  <title>loadline: find the load your service can take, and hold it there</title>
+  <rect width="1280" height="640" fill="#0d1117"/>
+
+  <!-- The mark. -->
+  <g transform="translate(96 92)">
+    <circle cx="44" cy="44" r="30" fill="none" stroke="#58a6ff" stroke-width="9"/>
+    <rect x="-2" y="39.5" width="92" height="9" rx="4.5" fill="#f0f6fc"/>
+  </g>
+  <text x="212" y="158" fill="#f0f6fc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="72" font-weight="700" letter-spacing="-1">loadline</text>
+
+  <text x="96" y="262" fill="#f0f6fc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="600">Find the load your service can take.</text>
+  <text x="96" y="318" fill="#f0f6fc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="600">Hold it there.</text>
+  <text x="96" y="382" fill="#8b949e" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="27">Overload protection and an autoscaling signal, with nothing to configure.</text>
+
+  <!-- Demand rising over the line; what is above it is turned away. -->
+  <g transform="translate(96 430)">
+    <path d="M0 150 L0 118 C120 116 200 112 300 96 C400 80 440 20 560 12 C700 2 760 6 860 12 C960 18 1000 92 1088 110 L1088 150 Z" fill="#58a6ff" opacity="0.14"/>
+    <path d="M0 118 C120 116 200 112 300 96 C400 80 440 20 560 12 C700 2 760 6 860 12 C960 18 1000 92 1088 110" fill="none" stroke="#8b949e" stroke-width="3" stroke-dasharray="6 8"/>
+    <path d="M0 118 C120 116 200 112 300 96 C352 88 372 70 392 62 L996 62 C1020 80 1050 102 1088 110" fill="none" stroke="#58a6ff" stroke-width="5" stroke-linejoin="round"/>
+    <line x1="0" y1="62" x2="1088" y2="62" stroke="#f0f6fc" stroke-width="2" opacity="0.35"/>
+    <text x="1088" y="48" fill="#8b949e" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" text-anchor="end">the line</text>
+    <text x="700" y="36" fill="#8b949e" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" text-anchor="middle">turned away, cheaply</text>
+    <text x="700" y="112" fill="#58a6ff" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" text-anchor="middle">served, at normal latency</text>
+  </g>
+</svg>
