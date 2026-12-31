@@ -29,9 +29,12 @@ class RuntimeProbeTest {
     long churned = RuntimeProbe.liveHeap();
     assertTrue(churned < before + 16 * MB, "garbage is not counted: " + before / MB + " MB before, " + churned / MB + " MB after");
 
-    // Held: what is still there after a collection.
+    // Held: what is still there after a collection. In pieces small enough
+    // that no collector gives each one regions of its own: G1 does that from
+    // half a region up (as little as 512 KB), and then the whole regions are
+    // in use, which for 1 MB pieces in 1 MB regions is twice what is held.
     List<byte[]> held = new ArrayList<>();
-    for (int i = 0; i < 64; i++) held.add(new byte[(int) MB]);
+    for (int i = 0; i < 256; i++) held.add(new byte[256 * 1024]);
     System.gc();
     long with = RuntimeProbe.liveHeap();
     assertTrue(with >= before + 56 * MB, "64 MB held: " + before / MB + " MB before, " + with / MB + " MB with");

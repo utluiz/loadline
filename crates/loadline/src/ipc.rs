@@ -233,10 +233,13 @@ fn handle(shared: &Arc<Shared>, id: u64, tx: &mpsc::UnboundedSender<String>, msg
         }
         Incoming::Report { pools, runtime, gauges, pressure } => {
             for (name, r) in pools {
-                let Some(pool) = shared.pool(&name) else { continue };
-                if pool.proxied {
+                // Only declared pools are tracked for cleanup at disconnect.
+                // Proxy pools are never registered on a client.
+                let declared = shared.clients.lock().unwrap().get(&id).is_some_and(|c| c.pools.contains(&name));
+                if !declared {
                     continue;
                 }
+                let Some(pool) = shared.pool(&name) else { continue };
                 pool.report(id, r.done, r.blocked, r.rejected, r.inflight, r.max_inflight, r.avg_inflight, &r.lat);
             }
             if !gauges.is_empty() {
@@ -358,6 +361,11 @@ mod tests {
         let (read2, mut write2) = second.into_split();
         let mut lines2 = BufReader::new(read2).lines();
         read_json(&mut lines2).await;
+        // Another client already declared jobs. A report before this
+        // connection's declaration must not leave work behind in that pool.
+        write2.write_all(b"{\"t\":\"report\",\"pools\":{\"jobs\":{\"inflight\":3}}}\ninvalid\n").await.unwrap();
+        assert_eq!(read_json(&mut lines2).await["t"], "error");
+        assert_eq!(pool.inflight(), 2);
         write2.write_all(b"{\"t\":\"pool\",\"name\":\"jobs\"}\n").await.unwrap();
         tokio::time::sleep(Duration::from_millis(50)).await;
         shared.step(1.1, 0.05);

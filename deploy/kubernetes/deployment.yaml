@@ -38,9 +38,8 @@ spec:
           env:
             - name: LOADLINE_LISTEN
               value: "8080"
-            # The kubelet and Prometheus reach the admin port from outside
-            # the pod. It has no authentication: do not expose it in a
-            # Service.
+            # Restrict this unauthenticated port to Prometheus.
+            # Keep it out of the public Service.
             - name: LOADLINE_ADMIN
               value: 0.0.0.0:9191
             - name: LOADLINE_PROFILE
@@ -49,6 +48,8 @@ spec:
               value: orders
             - name: LOADLINE_LOG_FORMAT
               value: json
+            - name: LOADLINE_HEALTH_PATH
+              value: /healthz
             - name: LOADLINE_GRACE
               value: 20s
             # What loadline has learned survives a restart of the container.
@@ -61,16 +62,13 @@ spec:
               containerPort: 8080
             - name: loadline
               containerPort: 9191
-          # Ready until loadline is asked to stop; then it reports 503 while
-          # the work in flight finishes, and the pod leaves the Service.
+          # Require a ready worker. Shedding alone does not fail this probe.
           readinessProbe:
             httpGet:
-              path: /health
-              port: loadline
+              path: /__loadline/health
+              port: http
             periodSeconds: 5
-          # The service's own health check, through loadline. Requests from
-          # the kubelet are let in ahead of other traffic, so an overloaded
-          # pod is not restarted for being busy.
+          # Match this path and LOADLINE_HEALTH_PATH to the service's probe.
           livenessProbe:
             httpGet:
               path: /healthz

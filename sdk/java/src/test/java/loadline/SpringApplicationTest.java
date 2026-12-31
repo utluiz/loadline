@@ -122,7 +122,7 @@ class SpringApplicationTest {
     assertEquals("shed", turnedAway.headers().firstValue("x-loadline").orElse(null));
     assertEquals("1", turnedAway.headers().firstValue("retry-after").orElse(null));
     assertEquals(200, status(get("/item/health")), "a health path from the properties");
-    assertEquals(200, status(get("/work", "User-Agent", "kube-probe/1.33")));
+    assertEquals(503, status(get("/work", "User-Agent", "kube-probe/1.33")), "explicit paths replace probe detection");
     assertEquals(200, status(busy));
 
     // What the agent hears of it, the JVM's readings included.
@@ -131,11 +131,17 @@ class SpringApplicationTest {
             () ->
                 agent.of("report").stream()
                     .filter(r -> object(r.get("pools")).get("http") != null)
-                    .filter(r -> (double) object(object(r.get("pools")).get("http")).get("rejected") == 1)
+                    .filter(r -> (double) object(object(r.get("pools")).get("http")).get("rejected") > 0)
                     .findFirst()
                     .orElse(null),
             5000,
             "a report of the request that was turned away");
+    double rejected =
+        agent.of("report").stream()
+            .filter(r -> object(r.get("pools")).get("http") != null)
+            .mapToDouble(r -> (double) object(object(r.get("pools")).get("http")).get("rejected"))
+            .sum();
+    assertEquals(2.0, rejected, "both rejections count, even if split across windows");
     Map<String, Object> runtime = object(report.get("runtime"));
     assertTrue((double) runtime.get("heap_limit") > 0);
     assertTrue((double) runtime.get("threads") > 10, "a servlet container has a thread or two");

@@ -16,6 +16,7 @@ mod state;
 mod supervisor;
 mod sysmon;
 
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -71,7 +72,7 @@ struct Common {
     /// What to favour: `latency` (APIs), `balanced`, or `throughput` (background workers)
     #[arg(long, short, env = "LOADLINE_PROFILE", default_value = "balanced", value_parser = parse_profile)]
     profile: Profile,
-    /// Never allow more concurrent work than this. By default the ceiling is learned
+    /// Per-pool ceiling for normal work. Critical requests and per-client minimums may exceed it
     #[arg(long, env = "LOADLINE_MAX_CONCURRENCY")]
     max_concurrency: Option<u32>,
     /// Start limited to this much concurrent work instead of unlimited
@@ -139,7 +140,7 @@ struct ProxyArgs {
     /// Only for services whose callers are trusted
     #[arg(long, env = "LOADLINE_TRUST_PRIORITY_HEADER")]
     trust_priority_header: bool,
-    /// Path of a health check the service answers; it is never turned away first. Repeatable
+    /// Prioritize these health paths instead of detecting probes by User-Agent. Repeatable
     #[arg(long = "health-path", env = "LOADLINE_HEALTH_PATH", value_delimiter = ',')]
     health_paths: Vec<String>,
     /// Add an `endpoint-load-metrics` response header (ORCA) with the node's load
@@ -328,6 +329,24 @@ fn main() {
     std::process::exit(code);
 }
 
+/// Apply explicit bounds before starting any workers, including on large hosts.
+fn worker_bounds(
+    initial: u32,
+    fixed: bool,
+    min: Option<u32>,
+    max: Option<u32>,
+) -> Result<(u32, u32, u32), &'static str> {
+    let min = min.unwrap_or(if fixed { initial } else { 1 });
+    let max = max.unwrap_or(initial.max(min));
+    if min == 0 || min > max {
+        return Err("worker bounds require 1 <= --min-workers <= --max-workers");
+    }
+    if fixed && !(min..=max).contains(&initial) {
+        return Err("--workers must be within the configured worker bounds");
+    }
+    Ok((initial.clamp(min, max), min, max))
+}
+
 fn run(args: RunArgs) -> i32 {
     let socket = std::env::temp_dir().join(format!("loadline-{}.sock", std::process::id()));
     let mut cfg = config(args.common, args.proxy, socket);
@@ -349,7 +368,7 @@ fn run(args: RunArgs) -> i32 {
     if args.port.is_some() && cfg.listen.is_none() {
         fail("--port needs --listen: it names the port the proxy passes requests on to");
     }
-    if args.port.is_some() && fixed.is_some_and(|n| n > 1) {
+    if args.port.is_some() && [fixed, args.min_workers, args.max_workers].into_iter().flatten().any(|n| n > 1) {
         fail("--port means every worker would listen on the same port; use $PORT with several workers");
     }
     let count = match fixed {
@@ -359,8 +378,8 @@ fn run(args: RunArgs) -> i32 {
     };
     // A count the user chose is kept. A count loadline chose may shrink when
     // memory runs short and grow back afterwards.
-    let min = args.min_workers.unwrap_or(if fixed.is_some() { count } else { 1 }).clamp(1, count);
-    let max = if args.port.is_some() { 1 } else { args.max_workers.unwrap_or(count).max(count) };
+    let (count, min, max) = worker_bounds(count, fixed.is_some(), args.min_workers, args.max_workers)
+        .unwrap_or_else(|message| fail(message));
     let launch = Launch::Command { command: args.command, count, min, max, inject: !args.no_inject, port: args.port };
     runtime().block_on(serve(cfg, "run", launch, false))
 }
@@ -421,13 +440,31 @@ fn simulate(args: SimulateArgs) -> i32 {
     }
 }
 
-async fn bind_socket(path: &Path, mode: u32) -> std::io::Result<UnixListener> {
-    if path.exists() {
-        if UnixStream::connect(path).await.is_ok() {
-            return Err(std::io::Error::new(std::io::ErrorKind::AddrInUse, "another loadline is serving it"));
+fn remove_socket(path: &Path, identity: (u64, u64)) -> std::io::Result<()> {
+    let meta = std::fs::symlink_metadata(path)?;
+    if !meta.file_type().is_socket() || (meta.dev(), meta.ino()) != identity {
+        return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "SDK path changed"));
+    }
+    std::fs::remove_file(path)
+}
+
+async fn bind_socket(path: &Path, mode: u32) -> std::io::Result<(UnixListener, (u64, u64))> {
+    use std::io::{Error, ErrorKind};
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if !meta.file_type().is_socket() {
+                return Err(Error::new(ErrorKind::AlreadyExists, "SDK path is not a socket"));
+            }
+            match UnixStream::connect(path).await {
+                Ok(_) => return Err(Error::new(ErrorKind::AddrInUse, "another loadline is serving it")),
+                Err(e) if e.kind() == ErrorKind::ConnectionRefused => {}
+                Err(e) => return Err(e),
+            }
+            // Only a stale listener may be replaced.
+            remove_socket(path, (meta.dev(), meta.ino()))?;
         }
-        // Left behind by a loadline that did not get to clean up.
-        let _ = std::fs::remove_file(path);
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
     }
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -436,7 +473,8 @@ async fn bind_socket(path: &Path, mode: u32) -> std::io::Result<UnixListener> {
     // Whoever can connect can report work and so move the limit. By default
     // that is the user loadline runs as, which is also who runs the service.
     std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(mode))?;
-    Ok(listener)
+    let meta = std::fs::symlink_metadata(path)?;
+    Ok((listener, (meta.dev(), meta.ino())))
 }
 
 /// Keeps a service that loadline did not start marked ready while it answers.
@@ -468,21 +506,20 @@ async fn serve(cfg: Config, mode: &'static str, launch: Launch, exit_with_parent
     let cfg = &shared.cfg;
 
     let socket_bound = match bind_socket(&cfg.socket, cfg.socket_mode).await {
-        Ok(listener) => {
+        Ok((listener, identity)) => {
             tokio::spawn(ipc::serve(shared.clone(), listener));
-            true
+            Some(identity)
         }
         // The service can run without its SDK reaching loadline, so this is
         // not a reason to keep it from starting.
         Err(e) => {
             log::error(&format!("SDKs cannot connect, {} is unusable: {e}", cfg.socket.display()));
-            false
+            None
         }
     };
     let cleanup = |shared: &Shared| {
-        shared.save_state();
-        if socket_bound {
-            let _ = std::fs::remove_file(&shared.cfg.socket);
+        if let Some(identity) = socket_bound {
+            let _ = remove_socket(&shared.cfg.socket, identity);
         }
     };
 
@@ -524,7 +561,7 @@ async fn serve(cfg: Config, mode: &'static str, launch: Launch, exit_with_parent
             format!("in front of 127.0.0.1:{port}")
         }
         Launch::Command { command, count, min, max, inject, port } => {
-            let line = command.join(" ");
+            let line = command[0].clone();
             let sup = Supervisor::new(shared.clone(), command, pool.clone(), min, max, max > min, inject, port);
             for _ in 0..count {
                 sup.add_worker();
@@ -607,6 +644,7 @@ async fn serve(cfg: Config, mode: &'static str, launch: Launch, exit_with_parent
     if let Some(sup) = &supervisor {
         sup.stop_all().await;
     }
+    shared.save_state();
     cleanup(&shared);
     0
 }
@@ -636,6 +674,31 @@ mod tests {
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o660);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn socket_setup_preserves_existing_files() {
+        let dir = std::env::temp_dir().join(format!("ll-files-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config");
+        std::fs::write(&path, "preserve").unwrap();
+        assert!(bind_socket(&path, 0o600).await.is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "preserve");
+        let link = dir.join("link");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        assert!(bind_socket(&link, 0o600).await.is_err());
+        assert!(link.is_symlink());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn worker_bounds_apply_before_launch() {
+        assert_eq!(worker_bounds(16, false, None, Some(2)), Ok((2, 1, 2)));
+        assert_eq!(worker_bounds(1, false, Some(2), None), Ok((2, 2, 2)));
+        assert_eq!(worker_bounds(3, true, None, None), Ok((3, 3, 3)));
+        assert!(worker_bounds(3, true, None, Some(2)).is_err());
+        assert!(worker_bounds(3, false, Some(4), Some(2)).is_err());
+        assert!(worker_bounds(3, false, None, Some(0)).is_err());
     }
 
     #[test]

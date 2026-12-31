@@ -65,7 +65,15 @@ to act: scale up without a stabilization window, and scale down slowly.
 ## Kubernetes: KEDA
 
 [`keda.yaml`](../deploy/kubernetes/keda.yaml) does the same with a Prometheus
-trigger and needs no adapter.
+trigger and needs no adapter. Choose either this ScaledObject or the HPA
+above for a given Deployment. Set the namespace in the query and check that
+Prometheus returns one series per pod with the expected app and namespace
+labels. The example PodMonitor copies the app label from each pod.
+
+The query already averages across pods, so the trigger uses
+[`metricType: Value`](https://keda.sh/docs/2.18/reference/scaledobject-spec/#triggers).
+Four pods at 1.4 and a target of 0.7 call for eight pods, before scaling
+policies take effect. A missing series set should raise a scaler error.
 
 ## ECS: target tracking
 

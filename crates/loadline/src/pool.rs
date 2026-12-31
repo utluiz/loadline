@@ -34,6 +34,36 @@ struct Waiter {
     tx: oneshot::Sender<()>,
 }
 
+/// Own the receiver until the reservation is claimed or returned. A request
+/// can disappear both while queued and after wake() has reserved its slot.
+struct Pending<'a> {
+    pool: &'a Pool,
+    id: u64,
+    rx: oneshot::Receiver<()>,
+    settled: bool,
+}
+
+impl Pending<'_> {
+    /// Returns true if the slot was already handed over.
+    fn settle(&mut self) -> bool {
+        self.settled = true;
+        let mut g = self.pool.inner.lock().unwrap();
+        if let Some(i) = g.waiters.iter().position(|w| w.id == self.id) {
+            g.waiters.remove(i);
+            return false;
+        }
+        true
+    }
+}
+
+impl Drop for Pending<'_> {
+    fn drop(&mut self) {
+        if !self.settled && self.settle() {
+            self.pool.release(None);
+        }
+    }
+}
+
 /// A report that took longer than this to come covers a pause, not a rate:
 /// its completions are counted over this long.
 const MAX_REPORT_SPAN_S: f64 = 1.0;
@@ -216,7 +246,7 @@ impl Pool {
 
     /// Asks for a slot, waiting up to `max_wait` if the pool is at its limit.
     pub async fn acquire(self: &Arc<Self>, priority: Priority, max_wait: Duration) -> Result<Permit, Shed> {
-        let (id, mut rx) = {
+        let mut pending = {
             let mut g = self.inner.lock().unwrap();
             if g.admissible(priority) {
                 g.enter();
@@ -235,28 +265,16 @@ impl Pool {
             let id = g.next_waiter;
             g.next_waiter += 1;
             g.waiters.push_back(Waiter { id, priority, tx });
-            (id, rx)
+            Pending { pool: self, id, rx, settled: false }
         };
-        match tokio::time::timeout(max_wait, &mut rx).await {
-            Ok(Ok(())) => Ok(self.permit()),
-            _ => {
-                let mut g = self.inner.lock().unwrap();
-                match g.waiters.iter().position(|w| w.id == id) {
-                    Some(pos) => {
-                        g.waiters.remove(pos);
-                        drop(g);
-                        self.totals.shed.fetch_add(1, Ordering::Relaxed);
-                        Err(Shed::Timeout)
-                    }
-                    // Not in the queue any more: a slot was handed over just as
-                    // the wait ran out.
-                    None => {
-                        drop(g);
-                        Ok(self.permit())
-                    }
-                }
-            }
+        if matches!(tokio::time::timeout(max_wait, &mut pending.rx).await, Ok(Ok(()))) {
+            pending.settled = true;
+        } else if !pending.settle() {
+            self.totals.shed.fetch_add(1, Ordering::Relaxed);
+            return Err(Shed::Timeout);
         }
+        // A simultaneous timeout and handoff still grants the slot.
+        Ok(self.permit())
     }
 
     fn permit(self: &Arc<Self>) -> Permit {
@@ -505,6 +523,30 @@ mod tests {
         let mut cfg = LimiterConfig::default();
         cfg.initial_limit = Some(limit as f64);
         Pool::new("test", Profile::Balanced, Priority::Normal, true, cfg)
+    }
+
+    #[tokio::test]
+    async fn cancelled_waits_return_queue_space_and_reserved_slots() {
+        use std::future::Future;
+        use std::task::Context;
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        let p = pool(1);
+        let held = p.acquire(Priority::Normal, Duration::ZERO).await.unwrap();
+        let wait = || p.acquire(Priority::Normal, Duration::from_secs(60));
+        let mut queued = Box::pin(wait());
+        assert!(queued.as_mut().poll(&mut cx).is_pending());
+        drop(queued);
+        assert!(p.inner.lock().unwrap().waiters.is_empty());
+
+        let mut granted = Box::pin(wait());
+        assert!(granted.as_mut().poll(&mut cx).is_pending());
+        drop(held);
+        assert_eq!(p.inflight(), 1);
+        drop(granted);
+        assert_eq!(p.inflight(), 0);
+        assert!(p.acquire(Priority::Normal, Duration::ZERO).await.is_ok());
+        assert_eq!(p.totals.shed.load(Ordering::Relaxed), 0);
+        assert_eq!(p.totals.completed.load(Ordering::Relaxed), 0);
     }
 
     #[tokio::test]

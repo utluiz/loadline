@@ -214,6 +214,16 @@ class FilterTest {
   }
 
   @Test
+  void automaticProbeDetectionIsTheDefault() throws Exception {
+    Pool pool = serve(new HttpOptions().queueTimeout(Duration.ZERO)).pool();
+    pool.setLimit(1, null);
+    try (Permit held = pool.acquire()) {
+      assertEquals(503, done(get("/other")).statusCode());
+      assertEquals(200, done(get("/other", "User-Agent", "kube-probe/1.33")).statusCode());
+    }
+  }
+
+  @Test
   void healthChecksGetThroughWhenTheServerIsFull() throws Exception {
     HttpOptions options =
         new HttpOptions()
@@ -226,8 +236,8 @@ class FilterTest {
     Await.until(() -> pool.inflight() == 1, 5000, "the slow request to be in flight");
 
     assertEquals(503, done(get("/other")).statusCode());
-    assertEquals(200, done(get("/other", "User-Agent", "kube-probe/1.33")).statusCode());
-    assertEquals(200, done(get("/other", "User-Agent", "ELB-HealthChecker/2.0")).statusCode());
+    assertEquals(503, done(get("/other", "User-Agent", "kube-probe/1.33")).statusCode());
+    assertEquals(503, done(get("/other", "User-Agent", "ELB-HealthChecker/2.0")).statusCode());
     assertEquals(200, done(get("/health")).statusCode(), "a health path, given without the context path");
     assertEquals(200, done(get("/health?verbose=1")).statusCode());
     assertEquals(503, done(get("/healthy")).statusCode());

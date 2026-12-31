@@ -63,7 +63,7 @@ source:
 |---|---|---|
 | `loadline.enabled` | `true` | `false` removes loadline altogether |
 | `loadline.http.enabled` | `true` | `false` leaves HTTP alone; the JVM still reports on itself |
-| `loadline.http.health-paths` | | Paths, after the context path, that are let in ahead of other traffic, such as `/actuator/health` |
+| `loadline.http.health-paths` | | Prioritized paths after the context path, such as `/actuator/health`. A nonempty list replaces User-Agent detection |
 | `loadline.http.queue-timeout` | by profile: `100ms`, `500ms`, `5s` | How long a request may wait for a slot |
 | `loadline.http.profile` | the agent's | How strict to be: `latency`, `balanced`, `throughput` |
 | `loadline.http.shed-status` | `503` | Status for requests that are turned away |
@@ -146,16 +146,35 @@ Consumer<Order> orders = loadline.consumer("orders", new PoolOptions().priority(
 ```
 
 For a loop that fetches work, ask how much there is room for before fetching.
-Work that is fetched and then left waiting in memory is the usual way a slow
-consumer becomes an overloaded one:
+Until the agent sets a limit, `capacity(10)` subtracts work in flight from
+ten. Once limited, it returns up to ten free slots per batch. The call does
+not reserve them. Use one fetch loop and acquire before dispatch so the next
+iteration sees queued jobs. Handle retries and acknowledgements according
+to your queue's delivery contract.
 
 ```java
 Pool pool = loadline.pool("jobs", new PoolOptions().profile(Profile.THROUGHPUT));
-ExecutorService workers = loadline.executor(Executors.newCachedThreadPool(), "jobs");
+ExecutorService workers = Executors.newFixedThreadPool(10);
 
-while (running) {
-  int room = pool.capacity(10);                      // waits until there is some
-  for (Job job : queue.receive(room)) workers.submit(() -> handle(job));
+try {
+  while (running) {
+    int room = pool.capacity(10);
+    for (Job job : queue.receive(room)) {
+      Permit slot = pool.acquire(); // count each job before asking for another batch
+      try {
+        workers.execute(() -> {
+          try (slot) {
+            handle(job);
+          }
+        });
+      } catch (RuntimeException rejected) {
+        slot.release(false);
+        throw rejected;
+      }
+    }
+  }
+} finally {
+  workers.shutdown();
 }
 ```
 

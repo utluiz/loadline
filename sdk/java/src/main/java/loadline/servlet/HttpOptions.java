@@ -68,8 +68,7 @@ public final class HttpOptions {
 
   /**
    * Paths of health checks, within the application (after its context path).
-   * They are admitted ahead of other traffic: a node that is turning work
-   * away is healthy and must not be taken out for being busy.
+   * A nonempty list replaces automatic detection by User-Agent.
    */
   public HttpOptions healthPaths(List<String> healthPaths) {
     this.healthPaths = healthPaths == null ? List.of() : List.copyOf(healthPaths);

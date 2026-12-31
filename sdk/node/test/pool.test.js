@@ -149,6 +149,22 @@ test('before there is a limit, a fetch loop holds no more than it asked for', as
   for (const release of held) release();
 });
 
+test('a fetch loop stays blocked until its own maximum has room', async () => {
+  const pool = new Pool('jobs');
+  const first = await pool.acquire();
+  const second = await pool.acquire();
+  const third = await pool.acquire();
+  let free = null;
+  const room = pool.capacity({ max: 2 }).then((n) => { free = n; });
+  third();
+  await Promise.resolve();
+  assert.equal(free, null);
+  second();
+  await room;
+  assert.equal(free, 1);
+  first();
+});
+
 test('reports what happened since the last report and starts over', async () => {
   const pool = new Pool('jobs');
   pool._setLimit(2);

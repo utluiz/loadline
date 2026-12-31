@@ -145,7 +145,7 @@ public class LoadlineFilter implements Filter {
       if (chosen != null) return chosen;
     }
     String agent = request.getHeader("User-Agent");
-    if (agent != null) {
+    if (options.healthPaths.isEmpty() && agent != null) {
       for (String probe : PROBES) if (agent.startsWith(probe)) return Priority.CRITICAL;
     }
     if (!options.healthPaths.isEmpty()) {

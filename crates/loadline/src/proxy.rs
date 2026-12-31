@@ -192,8 +192,12 @@ impl Proxy {
         // node out of rotation, which moves its traffic to the other nodes
         // exactly when they are busy too. Health checks go to the front.
         let agent = req.headers().get(USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("");
-        let probe = ["ELB-HealthChecker", "kube-probe", "GoogleHC"].iter().any(|p| agent.starts_with(p))
-            || self.shared.cfg.health_paths.iter().any(|p| p == req.uri().path());
+        let paths = &self.shared.cfg.health_paths;
+        let probe = if paths.is_empty() {
+            ["ELB-HealthChecker", "kube-probe", "GoogleHC"].iter().any(|p| agent.starts_with(p))
+        } else {
+            paths.iter().any(|p| p == req.uri().path())
+        };
         if probe {
             Priority::Critical
         } else {
@@ -203,12 +207,23 @@ impl Proxy {
 
     fn health(&self) -> Response<ResBody> {
         if self.shared.draining.load(Ordering::Relaxed) {
-            text(StatusCode::SERVICE_UNAVAILABLE, "draining", "draining\n")
+            // Whoever keeps this connection open is told to stop using it:
+            // the next one it opens reaches a node that is staying.
+            let mut res = text(StatusCode::SERVICE_UNAVAILABLE, "draining", "draining\n");
+            res.headers_mut().insert(CONNECTION, HeaderValue::from_static("close"));
+            res.headers_mut().insert("retry-after", HeaderValue::from_static("1"));
+            res
         } else if self.shared.ready_workers() == 0 {
             text(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "no worker is ready\n")
         } else {
             text(StatusCode::OK, "ok", "ok\n")
         }
+    }
+
+    fn unavailable(&self) -> Response<ResBody> {
+        let mut res = text(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "no worker is ready\n");
+        res.headers_mut().insert("retry-after", HeaderValue::from_static("1"));
+        res
     }
 
     fn shed(&self) -> Response<ResBody> {
@@ -225,16 +240,23 @@ impl Proxy {
         if req.method() == Method::CONNECT {
             return text(StatusCode::METHOD_NOT_ALLOWED, "unsupported", "CONNECT is not supported\n");
         }
-        let Some(first) = self.worker().await else {
-            let mut res = text(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "no worker is ready\n");
-            res.headers_mut().insert("retry-after", HeaderValue::from_static("1"));
-            return res;
+        // Stopping waits for the work in flight and then stops the workers.
+        // A request let in now, on a connection opened before, could arrive
+        // just as they go.
+        if self.shared.draining.load(Ordering::Relaxed) {
+            return self.health();
+        }
+        if self.worker().await.is_none() {
+            return self.unavailable();
         };
         let Ok(permit) = self.pool.acquire(self.priority(&req), self.shared.cfg.queue_timeout).await else {
             return self.shed();
         };
         // The wait for a slot may have outlasted the worker picked before it.
-        let guard = WorkerGuard::new(self.pick().unwrap_or(first));
+        let Some(worker) = self.pick() else {
+            return self.unavailable();
+        };
+        let guard = WorkerGuard::new(worker);
 
         let target =
             format!("http://127.0.0.1:{}{}", guard.0.port, req.uri().path_and_query().map_or("/", |p| p.as_str()));
@@ -487,16 +509,15 @@ mod tests {
         cfg.max_concurrency = Some(2);
         cfg.queue_timeout = Duration::ZERO;
         cfg.health_paths = vec!["/healthz".into()];
-        let (_shared, addr) = proxy(cfg, &[port]).await;
-        let busy = tokio::spawn(futures(2, move |_| send(addr, get("/"))));
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        let (shared, addr) = proxy(cfg, &[port]).await;
+        let pool = shared.pool("http").unwrap();
+        let _a = pool.acquire(Priority::Normal, Duration::ZERO).await.unwrap();
+        let _b = pool.acquire(Priority::Normal, Duration::ZERO).await.unwrap();
         assert_eq!(send(addr, get("/")).await.0, 503);
-        assert_eq!(send(addr, get("/healthz")).await.0, 200);
         let probe =
             "GET /anything HTTP/1.1\r\nhost: x\r\nuser-agent: ELB-HealthChecker/2.0\r\nconnection: close\r\n\r\n";
-        // The single slot of headroom for critical work is taken by now.
-        let _ = send(addr, probe).await;
-        busy.await.unwrap();
+        assert_eq!(send(addr, probe).await.0, 503);
+        assert_eq!(send(addr, get("/healthz")).await.0, 200);
     }
 
     #[tokio::test]
@@ -512,6 +533,15 @@ mod tests {
         shared.workers.read().unwrap()[0].set_state(WorkerState::Ready);
         shared.draining.store(true, Ordering::Relaxed);
         assert_eq!(send(addr, get(HEALTH_PATH)).await.0, 503);
+        // Nothing new is taken on, and a caller that would have kept the
+        // connection is told to open another: the read ends because it is closed.
+        let kept = "GET / HTTP/1.1\r\nhost: example\r\n\r\n";
+        let (status, head, _) =
+            tokio::time::timeout(Duration::from_secs(5), send(addr, kept)).await.expect("the connection is closed");
+        assert_eq!(status, 503);
+        for header in ["x-loadline: draining", "connection: close", "retry-after: 1"] {
+            assert!(head.contains(header), "{header} in {head}");
+        }
     }
 
     #[tokio::test]

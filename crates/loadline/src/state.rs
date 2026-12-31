@@ -210,6 +210,10 @@ impl Shared {
             return p.clone();
         }
         let pool = Pool::new(name, profile, priority, proxied, self.cfg.limiter(profile, max, min));
+        if proxied && self.cfg.observe_only {
+            // Requests can arrive before the first control window.
+            pool.set_limit(None);
+        }
         if let Some(limit) = self.restored.lock().unwrap().remove(name) {
             if !self.cfg.observe_only {
                 pool.limiter.lock().unwrap().restore(limit);
@@ -512,6 +516,9 @@ impl Shared {
 
     /// Saves learned limits so that a restart under load starts protected.
     pub fn save_state(&self) {
+        if self.cfg.observe_only {
+            return;
+        }
         let Some(path) = &self.cfg.state_file else { return };
         let mut pools = serde_json::Map::new();
         for (name, pool) in self.pools.read().unwrap().iter() {
@@ -556,7 +563,7 @@ impl Shared {
                     "name": p.name,
                     "profile": p.profile.as_str(),
                     "enforced_by": if p.proxied { "proxy" } else { "sdk" },
-                    "limit": snap.limit.map(|l| l.floor()),
+                    "limit": snap.limit.filter(|_| !self.cfg.observe_only).map(|l| l.floor()),
                     "phase": snap.phase.as_str(),
                     "inflight": g.inflight,
                     "utilization": round(g.utilization),
@@ -680,7 +687,7 @@ impl Shared {
             let g = p.gauges.lock().unwrap().clone();
             let l = || vec![("pool", p.name.clone())];
             // -1 stands for "no limit" so the series is continuous.
-            out.push(("limit", l(), snap.limit.map_or(-1.0, |v| v.floor())));
+            out.push(("limit", l(), snap.limit.filter(|_| !self.cfg.observe_only).map_or(-1.0, |v| v.floor())));
             out.push(("inflight", l(), g.inflight as f64));
             out.push(("utilization", l(), g.utilization));
             out.push(("pool_load_factor", l(), g.load_factor));
@@ -967,6 +974,25 @@ mod tests {
         let pool = again.ensure_pool("http", Profile::Balanced, Priority::Normal, true, None, None);
         assert_eq!(pool.limiter.lock().unwrap().limit(), Some(12));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn observing_neither_enforces_a_startup_cap_nor_overwrites_learned_state() {
+        let mut cfg = Config::for_tests();
+        cfg.observe_only = true;
+        cfg.max_concurrency = Some(1);
+        let path = std::env::temp_dir().join(format!("ll-observe-{}.json", std::process::id()));
+        cfg.state_file = Some(path.clone());
+        std::fs::write(&path, "saved").unwrap();
+        let shared = Shared::new(cfg, "run");
+        let pool = shared.ensure_pool("http", Profile::Balanced, Priority::Normal, true, None, None);
+        let _first = pool.acquire(Priority::Normal, Duration::ZERO).await.unwrap();
+        let _second = pool.acquire(Priority::Normal, Duration::ZERO).await.unwrap();
+        assert!(shared.status()["pools"][0]["limit"].is_null());
+        assert!(shared.metrics().iter().any(|(key, _, value)| *key == "limit" && *value == -1.0));
+        shared.save_state();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "saved");
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

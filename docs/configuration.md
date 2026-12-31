@@ -26,7 +26,7 @@ greedily.
 
 | Option | |
 |---|---|
-| `--max-concurrency N` | A ceiling loadline will never go above. Use it when you know a hard limit that loadline cannot see coming, such as a memory cliff reached faster than a quarter of a second (see [limitations](limitations.md)) |
+| `--max-concurrency N` | A ceiling for each pool that loadline will not raise the limit above. Use it when you know a hard limit that loadline cannot see coming, such as a memory cliff reached faster than a quarter of a second. Leave room below that limit: critical work may go a tenth over it, a pool declared by an SDK can name its own ceiling, and each SDK process gets at least one slot (see [limitations](limitations.md)) |
 | `--min-concurrency N` | A floor it will never go below. Default 1 |
 | `--initial-concurrency N` | Start limited instead of unlimited. By default loadline lets everything through until it has evidence |
 | `--latency-target 200ms` | An absolute latency to stay under, in addition to the learned one. The stricter of the two applies |
@@ -68,8 +68,8 @@ it got work done at there, and measures demand against that.
 |---|---|---|
 | `--listen PORT` | none | Accept HTTP here and pass it on to the service. Without it loadline only supervises, and limits through the SDK |
 | `--workers N` | `auto` | Worker processes. `auto` is one per CPU for single-threaded runtimes (Node, Python, Ruby) when proxying, otherwise one |
-| `--min-workers`, `--max-workers` | | Bounds for adding and removing workers as memory allows |
-| `--port N` | | The service listens on a fixed port instead of the one in `$PORT` (one worker only) |
+| `--min-workers`, `--max-workers` | | Bounds for the automatic starting count and memory-based adjustments. An explicit worker count must fall within them |
+| `--port N` | | The service listens on a fixed port instead of the one in `$PORT` (one worker only, and replacing it is a restart with a short gap) |
 | `--port-env NAME` | `PORT` | The variable that tells a worker its port |
 | `--grace 10s` | | Time a worker gets to finish its work when stopped |
 | `--startup-timeout 60s` | | Time a worker gets to start accepting connections |
@@ -87,7 +87,7 @@ below what was in flight when it died.
 |---|---|---|
 | `--queue-timeout 500ms` | by profile | How long a request may wait for a free slot |
 | `--shed-status 503` | 503 | Status for requests that are turned away. They also carry `retry-after: 1` and `x-loadline: shed` |
-| `--health-path /healthz` | none | A health check path. Repeatable. Health checks are let in ahead of other traffic, as are requests from the ELB, kubelet and Google load balancer health checkers |
+| `--health-path /healthz` | none | Repeatable. Explicit paths replace automatic probe detection by User-Agent. Only matching paths receive automatic priority |
 | `--trust-priority-header` | off | Honour `x-loadline-priority: critical|normal|low` from callers. Only behind something that controls that header |
 | `--load-header` | off | Add an `endpoint-load-metrics` response header (ORCA text format) with the node's load, for load balancers that can use it |
 

@@ -63,12 +63,12 @@ a complete Deployment. The parts that matter:
 - **Resource limits are the capacity configuration.** loadline reads the
   container's CPU and memory limits from its cgroup. A container without a
   CPU limit is measured against the CPUs of the node.
-- **Readiness** points at loadline's `/health` on the admin port, which turns
-  unhealthy only while shutting down. A pod that is shedding load is ready:
-  taking it out of rotation would push its traffic onto its neighbours.
+- **Readiness** checks `/__loadline/health` on the proxy port. It needs at
+  least one worker accepting connections. A pod that is shedding load
+  stays ready. For application dependencies, add a service-specific check.
 - **Liveness** points at the service's own health check, through loadline.
-  Requests from the kubelet are let in ahead of other traffic.
-- **The admin port** must listen on the pod's address for the kubelet and
+  The example prioritizes the configured `/healthz` path.
+- **The admin port** must listen on the pod's address for
   Prometheus to reach it (`LOADLINE_ADMIN=0.0.0.0:9191`). It has no
   authentication; do not put it in a Service.
 - **An `emptyDir`** for the state file, so that what loadline learned
@@ -83,6 +83,10 @@ Autoscaling on the load factor: [autoscaling](autoscaling.md).
 Embedded Metric Format; the `awslogs` driver delivers them and CloudWatch
 turns them into metrics in the `Loadline` namespace. No agent, no SDK and no
 credentials are involved.
+
+The container health check asks `/__loadline/health` on the proxy port, which
+answers 503 until a worker is ready. ECS replaces a task whose check keeps
+failing, so `startPeriod` has to cover the time the service takes to start.
 
 ### On a plain machine
 

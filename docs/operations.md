@@ -94,8 +94,9 @@ collectors:
 {"ts":"2026-01-01T12:00:00.000Z","level":"info","logger":"loadline","msg":"[http] limit unlimited -> 28: latency 65.2ms over threshold 40.5ms (baseline 27.0ms)"}
 ```
 
-The start line includes the service's command line. If secrets are passed as
-arguments (they should not be), they will be in the log.
+Startup and launch errors identify the worker executable and omit its
+arguments. Keep secrets out of arguments because process listings can still
+show them.
 
 loadline never logs request contents, headers, paths or client addresses. It
 does not see message bodies at all. What it stores and emits is listed in
@@ -106,7 +107,7 @@ does not see message bodies at all. What it stores and emits is listed in
 | Signal | |
 |---|---|
 | `SIGTERM`, `SIGINT` | Stop taking work, report unhealthy, let work in flight finish (up to `--grace`), stop the workers, exit 0. A second signal skips the wait |
-| `SIGHUP` | Replace the workers one at a time, without dropping requests. Use it to reload the service's code or configuration |
+| `SIGHUP` | Replace the workers one at a time, without dropping requests. Use it to reload the service's code or configuration. With `--port` the one worker is restarted instead, since two processes cannot share its port: its requests finish, it stops, and requests are answered `503` with `Retry-After` until the new process listens |
 
 ## Restarts and what is remembered
 
@@ -123,9 +124,12 @@ the status.
 ## Health
 
 `GET /health` on the admin port answers `200 ok` while running and `503
-draining` after `SIGTERM`. Use it for readiness. It deliberately does not
-turn unhealthy when the service is overloaded: an overloaded node that is
-shedding is working as intended, and removing it would overload the next one.
+draining` after `SIGTERM`. This checks the agent alone.
+
+For proxy readiness, use `GET /__loadline/health` on the traffic port.
+It returns 503 when no worker is ready or the proxy is draining. A service
+that is shedding excess work stays ready. The check uses TCP connectivity
+and cannot tell if application dependencies have finished starting.
 
 ## Upgrading
 

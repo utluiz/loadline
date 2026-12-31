@@ -108,12 +108,12 @@ class Pool extends EventEmitter {
    * least one. For loops that fetch work: ask how much to fetch, then fetch.
    */
   capacity(options = {}) {
-    const max = options.max === undefined ? Infinity : options.max;
+    const max = options.max === undefined ? Infinity : Math.max(1, Math.floor(options.max));
     const room = this._room(max);
     if (room > 0) return Promise.resolve(room);
     this._blocked++;
     return new Promise((resolve) => {
-      this._idle.push(() => resolve(Math.max(1, this._room(max))));
+      this._idle.push({ max, resolve });
     });
   }
 
@@ -235,7 +235,11 @@ class Pool extends EventEmitter {
     if (this._idle.length > 0 && this.available > 0) {
       const idle = this._idle;
       this._idle = [];
-      for (const resolve of idle) resolve();
+      for (const waiter of idle) {
+        const room = this._room(waiter.max);
+        if (room > 0) waiter.resolve(room);
+        else this._idle.push(waiter);
+      }
     }
   }
 

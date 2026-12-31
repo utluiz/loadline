@@ -39,9 +39,10 @@ function classify(req, options) {
     const chosen = options.priority(req);
     if (chosen) return chosen;
   }
-  const agent = req.headers['user-agent'] || '';
-  if (PROBES.some((probe) => agent.startsWith(probe))) return 'critical';
-  if (options.healthPaths) {
+  if (!options.healthPaths?.length) {
+    const agent = req.headers['user-agent'] || '';
+    if (PROBES.some((probe) => agent.startsWith(probe))) return 'critical';
+  } else {
     const url = req.url || '';
     const query = url.indexOf('?');
     if (options.healthPaths.includes(query < 0 ? url : url.slice(0, query))) return 'critical';
@@ -156,6 +157,10 @@ function koa(loadline, options = {}) {
       koaCtx.set('retry-after', '1');
       koaCtx.set('x-loadline', 'shed');
       koaCtx.body = 'overloaded, retry shortly\n';
+      return undefined;
+    }
+    if (res.destroyed || res.closed) {
+      ctx.pool._leave(performance.now(), false);
       return undefined;
     }
     track(ctx.pool, res);

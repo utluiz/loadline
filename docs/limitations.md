@@ -64,7 +64,10 @@ A dependency's rate limit, a connection pool, a lock. Report it yourself with
   container avoids this.
 - **Several processes share a pool's limit evenly.** A pool enforced by SDKs
   in several processes gives each an equal share, whether or not their load
-  is equal. The proxy does not have this problem: it holds the one limit.
+  is equal. Each SDK gets at least one slot, so a pool with more clients than
+  slots can exceed its configured maximum. Critical work has extra headroom
+  in both the SDKs and proxy. Leave room for these exceptions when sizing
+  against a memory cliff.
 - **Health-check detection by user agent can be spoofed.** Requests that
   claim to be from a load balancer's health checker are let in ahead of
   others. Behind a load balancer that is fine; a service reachable directly

@@ -5,6 +5,8 @@ kind: PodMonitor
 metadata:
   name: orders-loadline
 spec:
+  # Preserve the label used by the KEDA query.
+  podTargetLabels: [app]
   selector:
     matchLabels:
       app: orders
