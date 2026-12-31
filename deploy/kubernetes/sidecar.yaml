@@ -67,8 +67,8 @@ spec:
               containerPort: 9191
           readinessProbe:
             httpGet:
-              path: /health
-              port: loadline
+              path: /__loadline/health
+              port: http
           resources:
             requests:
               cpu: 50m

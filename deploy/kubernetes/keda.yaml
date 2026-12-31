@@ -12,8 +12,12 @@ spec:
   cooldownPeriod: 300
   triggers:
     - type: prometheus
+      # The query already returns the mean per pod.
+      metricType: Value
       metadata:
         serverAddress: http://prometheus.monitoring.svc:9090
         # Average fullness of the pods; the target keeps them 70% full.
-        query: avg(max_over_time(loadline_load_factor{app="orders"}[1m]))
+        # Set namespace to the workload's namespace before applying.
+        query: avg(max_over_time(loadline_load_factor{app="orders",namespace="default"}[1m]))
+        ignoreNullValues: "false"
         threshold: "0.7"
