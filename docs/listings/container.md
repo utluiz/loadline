@@ -32,7 +32,7 @@ GitHub takes it from the image's labels (`Dockerfile`):
 | `org.opencontainers.image.title` | loadline |
 | `org.opencontainers.image.description` | the one-sentence description |
 | `org.opencontainers.image.source` | the repository; this is what links the package to it and shows its README |
-| `org.opencontainers.image.licenses` | Apache-2.0 |
+| `org.opencontainers.image.licenses` | MIT |
 | `org.opencontainers.image.version`, `.revision` | set at release time |
 
 The image has a build provenance attestation, stored in the registry:

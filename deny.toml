@@ -30,11 +30,14 @@ yanked = "deny"
 unmaintained = "workspace"
 
 [licenses]
-# Every licence a dependency may be used under. Each crate's SPDX expression
-# has to be satisfiable from this list, which holds exactly what the current
-# tree needs:
+# Every licence a dependency may be used under. loadline itself is MIT, and
+# all of these can be combined with it: none of them places a condition on
+# the licence of the whole. Each crate's SPDX expression has to be
+# satisfiable from this list, which holds exactly what the current tree
+# needs:
 #
-#   MIT, Apache-2.0   nearly every crate, most of them as `MIT OR Apache-2.0`
+#   MIT               most crates, the dual-licensed ones included
+#   Apache-2.0        sync_wrapper, which offers nothing else
 #   Unicode-3.0       unicode-ident, for the Unicode data tables it embeds
 #                     (a dependency of the procedural macros, build time only)
 #

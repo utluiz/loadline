@@ -20,7 +20,7 @@ FROM scratch
 ARG TARGETARCH
 
 COPY --chmod=0755 dist/docker/${TARGETARCH}/loadline /loadline
-COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /licenses/
+COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 
 # Somewhere to write for a process that is not root: the SDK socket and the
 # learned limits. As a sidecar, mount the volume you share with the service
@@ -33,7 +33,7 @@ ENV LOADLINE_SOCKET=/run/loadline/loadline.sock \
 
 LABEL org.opencontainers.image.title="loadline" \
       org.opencontainers.image.description="Overload protection and an autoscaling signal for services: finds the load a node can carry, holds it there, and reports how full it is." \
-      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.source="https://github.com/your_github_org/loadline" \
       org.opencontainers.image.documentation="https://github.com/your_github_org/loadline#readme"
 

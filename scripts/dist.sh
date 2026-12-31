@@ -25,7 +25,7 @@ stage="$(mktemp -d "${TMPDIR:-/tmp}/loadline-dist.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/$name"
 cp "target/$target/release/loadline" "$stage/$name/"
-cp LICENSE NOTICE THIRD_PARTY_NOTICES.md README.md "$stage/$name/"
+cp LICENSE THIRD_PARTY_NOTICES.md README.md "$stage/$name/"
 tar -C "$stage" -czf "dist/$name.tar.gz" "$name"
 
 # The bare binary too, for what is assembled from it: the npm packages and,

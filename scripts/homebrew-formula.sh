@@ -26,7 +26,7 @@ class Loadline < Formula
   desc "Overload protection and an autoscaling signal for services"
   homepage "$repository"
   version "$version"
-  license "Apache-2.0"
+  license "MIT"
 
   on_macos do
     on_arm do
@@ -52,7 +52,7 @@ class Loadline < Formula
 
   def install
     bin.install "loadline"
-    doc.install "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"
+    doc.install "LICENSE", "THIRD_PARTY_NOTICES.md"
   end
 
   test do

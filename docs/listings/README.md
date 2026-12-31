@@ -72,7 +72,7 @@ SRE, proxy, sidecar, Node.js, Kubernetes, Rust
 
 **Audience**: backend and platform engineers, SREs
 
-**Licence**: Apache-2.0
+**Licence**: MIT
 
 **Price**: free
 
@@ -131,7 +131,7 @@ with their evidence, are in [`docs/compliance`](../compliance):
 |---|---|
 | Does it collect personal data, telemetry or analytics? | No. [privacy-and-data.md](../compliance/privacy-and-data.md) |
 | Does it use encryption (export classification)? | It contains no cryptography. [export-and-cryptography.md](../compliance/export-and-cryptography.md) |
-| Licence, and licences of what it includes? | Apache-2.0; dependencies are MIT, Apache-2.0 and Unicode-3.0. [licensing.md](../compliance/licensing.md), `THIRD_PARTY_NOTICES.md` |
+| Licence, and licences of what it includes? | MIT; dependencies are MIT, Apache-2.0 and Unicode-3.0, with their licence texts shipped in every release. [licensing.md](../compliance/licensing.md), `THIRD_PARTY_NOTICES.md` |
 | How are releases built and can they be verified? | By CI only, with checksums, an SBOM and build provenance. [supply-chain.md](../compliance/supply-chain.md) |
 | Accessibility and languages? | Command-line and text output, English. [accessibility-and-localization.md](../compliance/accessibility-and-localization.md) |
 | How are vulnerabilities reported and handled? | [SECURITY.md](../../SECURITY.md) |

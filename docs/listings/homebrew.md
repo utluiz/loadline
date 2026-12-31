@@ -15,7 +15,7 @@ Nothing is compiled.
 - **Description**: "Overload protection and an autoscaling signal for
   services"
 - **Homepage**: the repository
-- **Licence**: Apache-2.0
+- **Licence**: MIT
 - The formula's `test` block runs `loadline --version` and a simulation, so
   `brew test loadline` is a real check that the binary works.
 

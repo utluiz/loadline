@@ -14,7 +14,7 @@
     "express",
     "sqs"
   ],
-  "license": "Apache-2.0",
+  "license": "MIT",
   "homepage": "https://github.com/your_github_org/loadline#readme",
   "repository": {
     "type": "git",
@@ -44,8 +44,7 @@
     "register.js",
     "index.d.ts",
     "README.md",
-    "LICENSE",
-    "NOTICE"
+    "LICENSE"
   ],
   "engines": {
     "node": ">=18"

@@ -52,7 +52,7 @@ if (process.argv.includes('--check')) {
 const out = join(root, 'dist/npm');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const licences = ['LICENSE', 'NOTICE'];
+const licences = ['LICENSE'];
 
 // The SDK: exactly what its `files` list names, plus the licence files.
 const node = join(out, 'node');

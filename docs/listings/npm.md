@@ -21,7 +21,7 @@ Everything comes from `sdk/node/package.json` and `sdk/node/README.md`:
 - **Keywords**: overload, load-shedding, backpressure, concurrency-limit,
   autoscaling, rate-limiting, resilience, koa, express, sqs
 - **Repository, homepage, issues**: the GitHub repository
-- **Licence**: Apache-2.0
+- **Licence**: MIT
 - **Provenance**: packages are published with npm provenance from a public
   repository, so the page shows which commit and workflow built them
 - **TypeScript**: types are included (`index.d.ts`), so the page shows the TS

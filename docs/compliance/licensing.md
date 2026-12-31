@@ -2,7 +2,7 @@
 
 ## The project's licence
 
-loadline is licensed under the Apache License, Version 2.0. The text is in [LICENSE](../../LICENSE) and the copyright notice, "Copyright 2026 The loadline authors", is in [NOTICE](../../NOTICE).
+loadline is licensed under the MIT licence. The text, with the copyright notice "Copyright (c) 2026 The loadline authors", is in [LICENSE](../../LICENSE).
 
 The same licence covers everything the project publishes:
 
@@ -11,22 +11,31 @@ The same licence covers everything the project publishes:
 - the Node.js SDK, npm package `@loadline/node`
 - the npm platform packages, which contain the same binary as the release archives, under the same licence
 
-The Cargo manifests and the SDK's `package.json` declare `Apache-2.0` as their SPDX licence.
+The Cargo manifests and the SDK's `package.json` declare `MIT` as their SPDX licence, and every published package carries the `LICENSE` file: the release archives, the container image (under `/licenses`), each npm package and each crate.
 
-Contributions are accepted under the same terms, through section 5 of the licence. There is no contributor licence agreement. See [CONTRIBUTING.md](../../CONTRIBUTING.md).
+Contributions are accepted under the same terms. There is no contributor licence agreement. See [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Third-party licences
 
 The agent depends on a small set of Rust crates (tokio, hyper, serde, clap, libc and what they depend on). The Node.js SDK has no runtime dependencies.
 
-Every crate in the dependency tree is available under MIT or Apache-2.0. One crate that is used only at build time, unicode-ident, additionally carries Unicode-3.0 for the Unicode data it embeds. No dependency is under a copyleft licence.
+Every crate in the dependency tree is available under MIT or Apache-2.0. Most offer both, and loadline uses those under MIT. One crate, sync_wrapper, is offered under Apache-2.0 only. One crate that is used only at build time, unicode-ident, additionally carries Unicode-3.0 for the Unicode data it embeds. No dependency is under a copyleft licence, and none places a condition on the licence of the program that uses it, so all of them can be part of an MIT-licensed binary.
 
-This is tracked in two places:
+What those licences do ask is that their text and copyright notices travel with every copy. This is tracked in two places:
 
 - **`deny.toml`, enforced in CI.** [deny.toml](../../deny.toml) holds the list of licences a dependency may have: `MIT`, `Apache-2.0` and `Unicode-3.0`. `cargo deny check` runs on every pull request (`mise run deny`), and a dependency whose licence is not on the list fails the build. Extending the list is a maintainer decision. The same file restricts dependencies to crates.io.
-- **`THIRD_PARTY_NOTICES.md`, shipped with every release.** [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) lists each third-party crate with its version, its declared licence and its repository. It separates the crates linked into the binary from those used only at build time, and names the Rust standard library and musl libc, which the binary also contains. It is generated from `Cargo.lock` by `mise run notices` and is shipped in the release archives, in the npm platform packages and in the container image (under `/licenses`).
+- **`THIRD_PARTY_NOTICES.md`, shipped with every release.** [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) lists each third-party crate with its version, its declared licence and its repository, and separates the crates linked into the binary from those used only at build time. It ends with the licence texts and copyright notices of everything the binary contains: each linked crate's own licence file, the Rust standard library's, and musl libc's, which the Linux binaries link statically. It is generated from `Cargo.lock` by `mise run notices`, CI fails when it is out of date, and it is shipped in the release archives, in the npm platform packages and in the container image (under `/licenses`).
 
-The notices file identifies each component and its licence. It does not reproduce the full licence text of each crate. Those texts are in each crate's repository, linked from the file, and in the crate's source on crates.io.
+Two limits of that file, stated plainly:
+
+- The crates used only at build time (procedural macros and build dependencies) are listed without their texts, because no part of them is distributed.
+- The Rust standard library is itself built from other components. The file reproduces the standard library's own licence and names where the Rust project publishes the notices of those components (`COPYRIGHT-library.html` in every toolchain). It does not reproduce that document, which is larger than the binary.
+
+## Other material in the repository
+
+- **Code of conduct.** [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) is adapted from the Contributor Covenant 2.1, which is published under CC BY 4.0, and carries the attribution that licence asks for.
+- **Pictures.** The logo, the social preview and the terminal pictures in `docs/assets` are original. The terminal pictures are drawn from the output of this project's own commands. No font file and no third-party image is embedded in them or in the landing page.
+- **Examples and deployment files.** Written for this project. The container images they start from (such as `node:24-slim` in `deploy/docker`) are pulled by whoever builds them and are not redistributed by the project.
 
 ## SBOM
 
@@ -34,4 +43,8 @@ Each release has a software bill of materials in CycloneDX JSON format attached 
 
 ## What the licence does not cover
 
-The Apache License grants no right to use the project's name or marks, beyond describing where the software comes from (section 6). It comes with no warranty (section 7) and limits liability (section 8).
+The MIT licence grants no right to use the project's name or marks, and it contains no patent grant. The software comes with no warranty, and the licence excludes liability.
+
+## What this page is not
+
+It describes what the project ships and how that is checked. It is not legal advice.

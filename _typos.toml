@@ -1,7 +1,7 @@
 # Spell-checking for code and docs. https://github.com/crate-ci/typos
 
 [files]
-extend-exclude = ["Cargo.lock", "mise.lock", "THIRD_PARTY_NOTICES.md", "LICENSE", "CODE_OF_CONDUCT.md"]
+extend-exclude = ["Cargo.lock", "mise.lock", "THIRD_PARTY_NOTICES.md", "LICENSE", "CODE_OF_CONDUCT.md", "scripts/notices/"]
 
 [default]
 extend-ignore-re = [

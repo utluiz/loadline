@@ -13,7 +13,7 @@ Without any listing the action is already usable from this repository:
 A Marketplace listing requires the action's `action.yml` to be at the root of
 a public repository of its own. The Release workflow keeps such a repository
 in step: with the variable `SETUP_ACTION_REPO=<owner>/setup-loadline` it
-copies `action.yml`, its `README.md`, `LICENSE` and `NOTICE` there at every
+copies `action.yml`, its `README.md` and `LICENSE` there at every
 stable release and creates a release `v<version>` in it.
 
 ## What the listing shows

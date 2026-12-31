@@ -12,7 +12,7 @@ How loadline releases are built, what goes into them, and how to check that an a
 
 ## What is published
 
-- **GitHub release.** One archive per platform with the binary, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md`. A SHA-256 checksums file. An SBOM in CycloneDX JSON format.
+- **GitHub release.** One archive per platform with the binary, `LICENSE` and `THIRD_PARTY_NOTICES.md`. A SHA-256 checksums file. An SBOM in CycloneDX JSON format.
 - **Container image.** Built from `scratch`: the same static binary and the licence files under `/licenses`. There is no shell, no package manager and no C library in it.
 - **npm packages.** The SDK, `@loadline/node`, and one platform package per operating system and CPU that contains the same binary. When the repository is public, the release workflow publishes them with provenance (npm does not accept provenance from a private repository). None of the packages has an install script: there is no `preinstall`, `install` or `postinstall`, and installing them runs no code.
 

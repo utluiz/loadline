@@ -81,7 +81,7 @@ The types are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, 
 
 ## Licence of contributions
 
-loadline is licensed under [Apache-2.0](LICENSE). There is no contributor licence agreement and no DCO sign-off. Under section 5 of the licence, anything you intentionally submit for inclusion is under the same Apache-2.0 terms, unless you say otherwise in writing at the time.
+loadline is licensed under [MIT](LICENSE). There is no contributor licence agreement and no DCO sign-off. By submitting a contribution you agree that it is licensed under the same MIT terms, which is also what GitHub's terms of service provide for contributions to a repository that has a licence.
 
 Only submit work you have the right to submit. Do not paste code from projects under other licences. A new dependency has to pass `mise run deny`, which allows only the licences listed in `deny.toml`.
 

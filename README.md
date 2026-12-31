@@ -15,7 +15,7 @@
   <a href="https://www.npmjs.com/package/@loadline/node"><img src="https://img.shields.io/npm/v/@loadline/node" alt="npm"></a>
   <a href="https://crates.io/crates/loadline"><img src="https://img.shields.io/crates/v/loadline" alt="crates.io"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/your_github_org/loadline"><img src="https://api.scorecard.dev/projects/github.com/your_github_org/loadline/badge" alt="OpenSSF Scorecard"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
 ---
@@ -237,5 +237,5 @@ mise run ci      # what a pull request has to pass
 
 ## Licence
 
-[Apache-2.0](LICENSE). Third-party components are listed in
+[MIT](LICENSE). Third-party components, with their licence texts, are in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

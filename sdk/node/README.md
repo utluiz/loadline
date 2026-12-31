@@ -208,4 +208,4 @@ on one machine that each start an agent should each be given a port
 - [Changelog](https://github.com/your_github_org/loadline/blob/main/CHANGELOG.md)
 - [Security policy](https://github.com/your_github_org/loadline/blob/main/SECURITY.md)
 
-Apache-2.0.
+MIT.

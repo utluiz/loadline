@@ -44,4 +44,4 @@ It needs no permissions beyond reading public releases, and uses the job's
 
 ## License
 
-Apache-2.0.
+MIT.

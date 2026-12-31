@@ -39,7 +39,7 @@ then how to verify what was downloaded (`scripts/release-notes.sh`). Attached:
 | `SHA256SUMS` | Checksums of the four archives |
 | `loadline-<version>.cdx.json` | Software bill of materials, CycloneDX |
 
-Each archive holds the binary, `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`
+Each archive holds the binary, `LICENSE`, `THIRD_PARTY_NOTICES.md`
 and `README.md`, and has a build provenance attestation.
 
 ## Discussions

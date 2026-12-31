@@ -430,7 +430,7 @@ jobs:
           GH_TOKEN: ${{ secrets.SETUP_ACTION_TOKEN }}
         run: |
           git clone -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$ACTION_REPO.git" "$RUNNER_TEMP/action"
-          cp packaging/setup-action/action.yml packaging/setup-action/README.md LICENSE NOTICE "$RUNNER_TEMP/action/"
+          cp packaging/setup-action/action.yml packaging/setup-action/README.md LICENSE "$RUNNER_TEMP/action/"
           cd "$RUNNER_TEMP/action"
           git add -A
           if ! git diff --cached --quiet; then

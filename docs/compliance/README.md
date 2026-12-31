@@ -14,9 +14,8 @@ Related files at the top of the repository:
 
 | File | Purpose |
 | --- | --- |
-| [LICENSE](../../LICENSE) | Apache License, Version 2.0 |
-| [NOTICE](../../NOTICE) | Copyright notice |
-| [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) | Every third-party component with its version and licence |
+| [LICENSE](../../LICENSE) | The MIT licence, with the copyright notice |
+| [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) | Every third-party component with its version and licence, and the licence texts of what the binary contains |
 | [deny.toml](../../deny.toml) | The licence, advisory and source policy that CI enforces on dependencies |
 | [SECURITY.md](../../SECURITY.md) | How to report a vulnerability, the security model, how to verify a release |
 | [SUPPORT.md](../../SUPPORT.md) | What is supported, and where to ask |
@@ -27,7 +26,7 @@ Related files at the top of the repository:
 
 - **No certifications.** There is no SOC 2 report, no ISO 27001 certificate, no FedRAMP authorisation and no PCI DSS or HIPAA assessment. loadline is software that you run on your own infrastructure. The project operates no hosted service, so there is no vendor environment to audit.
 - **No data processing agreement.** The maintainers receive no data from installations, so there is nothing for one to cover. See [Privacy and data handling](privacy-and-data.md).
-- **No warranty and no service level agreement.** The software is provided as is, under sections 7 and 8 of the [licence](../../LICENSE). Support is described in [SUPPORT.md](../../SUPPORT.md).
+- **No warranty and no service level agreement.** The software is provided as is, as the [licence](../../LICENSE) says. Support is described in [SUPPORT.md](../../SUPPORT.md).
 - **No formal export classification.** See [Export and cryptography](export-and-cryptography.md).
 
 ## Keeping this pack true

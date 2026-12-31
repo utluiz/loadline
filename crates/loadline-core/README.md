@@ -22,4 +22,4 @@ algorithm:
 cargo run --release --example sim
 ```
 
-Licensed under Apache-2.0.
+Licensed under MIT.

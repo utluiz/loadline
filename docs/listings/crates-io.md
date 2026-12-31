@@ -18,7 +18,7 @@ From `Cargo.toml` (`[workspace.package]`, and each crate's own manifest):
 - **Categories**: `network-programming`, `command-line-utilities`,
   `web-programming::http-server` for `loadline`; `algorithms`,
   `simulation` for `loadline-core`
-- **Repository**, **licence** (Apache-2.0), **minimum Rust version**
+- **Repository**, **licence** (MIT), **minimum Rust version**
 - **Documentation**: docs.rs builds it from the crate; `loadline-core`'s
   module documentation is the description of the algorithm
 
