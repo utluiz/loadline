@@ -50,6 +50,10 @@ for (const file of ['sdk/java/pom.xml', 'examples/spring-boot/pom.xml', 'sdk/jav
     if (other !== version) fail(`${file} is at ${other}, sdk/node/package.json at ${version}`);
   }
 }
+const siteVersions = [...readFileSync(join(root, 'site/index.html'), 'utf8').matchAll(/:loadline:(\d[^<\s]*)/g)];
+if (!siteVersions.length || siteVersions.some((match) => match[1] !== version)) {
+  fail('site/index.html must name the current JVM SDK version');
+}
 if (sdk.private) fail('sdk/node/package.json is marked private');
 if (sdk.scripts && Object.keys(sdk.scripts).some((s) => /install/.test(s))) fail('the SDK must not run anything at install time');
 

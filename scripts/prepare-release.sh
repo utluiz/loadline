@@ -74,7 +74,10 @@ VERSION="$version" node -e '
 VERSION="$version" node -e '
   const fs = require("node:fs");
   const artifact = /(<artifactId>loadline(?:-example-spring-boot)?<\/artifactId>\s*<version>)[^<]+/g;
-  const gradle = /(:loadline:)\d[^"\x27\s)]*/g;
+  const gradle = /(:loadline:)\d[^"\x27\s)<]*/g;
+  const site = fs.readFileSync("site/index.html", "utf8");
+  if (!site.match(gradle)) throw new Error("No JVM SDK version on the landing page");
+  fs.writeFileSync("site/index.html", site.replace(gradle, "$1" + process.env.VERSION));
   for (const file of ["sdk/java/pom.xml", "examples/spring-boot/pom.xml", "sdk/java/README.md", "README.md", "docs/deployment.md"]) {
     const before = fs.readFileSync(file, "utf8");
     if (!before.match(artifact)) {
