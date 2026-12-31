@@ -76,7 +76,7 @@ export interface HttpOptions extends PoolOptions {
   queueTimeout?: number;
   /** Status for requests that are turned away. Default 503. */
   shedStatus?: number;
-  /** Paths of health checks, admitted ahead of other traffic. */
+  /** A nonempty list replaces User-Agent detection for health checks. */
   healthPaths?: string[];
   /** Chooses a priority per request. Return nothing for the default. */
   priority?: (req: IncomingMessage) => Priority | undefined | void;

@@ -76,6 +76,8 @@ test('health checks get through when the server is full', async (t) => {
   const busy = statuses(url, 2);
   await until(() => pool.inflight === 2, 2000, 'two in flight');
   assert.equal((await statuses(url, 1))[0].status, 503);
+  const probe = { headers: { 'user-agent': 'kube-probe/1.33' } };
+  assert.equal((await statuses(url, 1, probe))[0].status, 503);
   assert.equal((await statuses(`${url}/healthz?deep=1`, 1))[0].status, 200);
   await busy;
 });
@@ -134,6 +136,20 @@ test('express-style middleware gates requests and is not applied twice', async (
   const responses = await statuses(url, 3);
   assert.deepEqual(responses.map((r) => r.status).sort(), [200, 503, 503]);
   assert.equal(pool._report().done, 1);
+});
+
+test('Koa releases the slot if a queued response has already closed', async (t) => {
+  const loadline = instance(t);
+  const middleware = loadline.koa({ queueTimeout: 1000 });
+  const pool = loadline.pool('http');
+  pool._setLimit(1);
+  const release = await pool.acquire();
+  const res = new http.ServerResponse({ method: 'GET' });
+  const pending = middleware({ req: { headers: {} }, res }, () => assert.fail('client gone'));
+  res.destroy();
+  release();
+  await pending;
+  assert.equal(pool.inflight, 0);
 });
 
 test('koa-style middleware answers for the framework when the server is full', async (t) => {

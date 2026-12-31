@@ -237,6 +237,21 @@ class PoolTest {
   }
 
   @Test
+  void capacityAccountsForWorkBeforeTheFirstLimit() throws Exception {
+    Pool pool = pool(null);
+    Permit first = pool.acquire();
+    assertEquals(1, pool.capacity(2));
+    Permit second = pool.acquire();
+    Future<Integer> room = threads.submit(() -> pool.capacity(2));
+    Await.until(() -> pool.report().blocked > 0, 2000, "the fetch loop to wait");
+    assertFalse(room.isDone());
+    second.close();
+    assertEquals(1, room.get(5, TimeUnit.SECONDS));
+    first.close();
+    assertEquals(Integer.MAX_VALUE, pool.available());
+  }
+
+  @Test
   void capacityTellsAFetchLoopHowMuchToFetchAndWaitsWhenThereIsNoRoom() throws Exception {
     Pool open = pool(null);
     assertEquals(10, open.capacity(10));

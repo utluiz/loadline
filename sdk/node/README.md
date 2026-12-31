@@ -63,7 +63,7 @@ loadline.instrumentHttp();            // or: every server in the process
 app.use(
   loadline.express({
     profile: 'latency',               // how strict to be: latency | balanced | throughput
-    healthPaths: ['/healthz'],        // let in ahead of other traffic
+    healthPaths: ['/healthz'],        // replaces User-Agent detection
     queueTimeout: 100,                // ms a request may wait for a slot
     priority: (req) => (req.path.startsWith('/batch') ? 'low' : undefined),
   }),

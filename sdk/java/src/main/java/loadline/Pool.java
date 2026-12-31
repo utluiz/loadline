@@ -257,23 +257,29 @@ public final class Pool {
    * fetch. Work that is fetched and left waiting in memory is the usual way
    * a slow consumer becomes an overloaded one.
    *
-   * <p>The slots are not reserved: run what was fetched with {@link #run} or
+   * <p>Until the first limit, work in flight counts against {@code max}.
+   * The slots are not reserved: run what was fetched with {@link #run} or
    * {@link #call}.
    */
   public int capacity(int max) throws InterruptedException {
     int most = Math.max(1, max);
     lock.lockInterruptibly();
     try {
-      if (available() <= 0) {
+      if (fetchRoom(most) <= 0) {
         blocked++;
         do {
           room.await();
-        } while (available() <= 0);
+        } while (fetchRoom(most) <= 0);
       }
-      return Math.min(most, available());
+      return fetchRoom(most);
     } finally {
       lock.unlock();
     }
+  }
+
+  // Before the first limit, the fetch loop supplies its own bound.
+  private int fetchRoom(int most) {
+    return limit == NO_LIMIT ? Math.max(0, most - inflight) : Math.min(most, available());
   }
 
   /**
