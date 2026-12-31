@@ -7,7 +7,7 @@ body:
       value: |
         Thank you for taking the time to report this.
 
-        Do not report a suspected vulnerability here. Use the [private advisory form](https://github.com/your_github_org/loadline/security/advisories/new) instead. Questions belong in [Discussions](https://github.com/your_github_org/loadline/discussions).
+        Do not report a suspected vulnerability here. Use the [private advisory form](https://github.com/utluiz/loadline/security/advisories/new) instead. Questions belong in [Discussions](https://github.com/utluiz/loadline/discussions).
   - type: input
     id: version
     attributes:

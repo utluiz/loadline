@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the loadline binary from a GitHub release.
 #
-#   curl -fsSL https://raw.githubusercontent.com/your_github_org/loadline/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/utluiz/loadline/main/install.sh | sh
 #
 #   LOADLINE_VERSION=0.1.0        a specific release (default: the latest)
 #   LOADLINE_INSTALL_DIR=/opt/bin where to put it (default: /usr/local/bin if
@@ -12,7 +12,7 @@
 # another or run this script with the rights you want it to have.
 set -eu
 
-repository="your_github_org/loadline"
+repository="utluiz/loadline"
 
 say() { printf '%s\n' "$*" >&2; }
 fail() {

@@ -7,7 +7,7 @@ body:
       value: |
         Start with the problem. A request that explains the situation it comes from is much easier to act on than one that only names a flag.
 
-        If you are not sure yet what to ask for, [Discussions](https://github.com/your_github_org/loadline/discussions) is the place to talk it through.
+        If you are not sure yet what to ask for, [Discussions](https://github.com/utluiz/loadline/discussions) is the place to talk it through.
   - type: textarea
     id: problem
     attributes:

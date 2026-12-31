@@ -8,7 +8,7 @@
 <meta property="og:title" content="loadline">
 <meta property="og:description" content="Find the load your service can take, and hold it there. Overload protection and an autoscaling signal, with nothing to configure.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://your_github_org.github.io/loadline/assets/social-preview.png">
+<meta property="og:image" content="https://utluiz.github.io/loadline/assets/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <style>
@@ -73,9 +73,9 @@
     loadline
   </a>
   <nav aria-label="Main">
-    <a href="https://github.com/your_github_org/loadline/tree/main/docs">Docs</a>
-    <a href="https://github.com/your_github_org/loadline/releases">Releases</a>
-    <a href="https://github.com/your_github_org/loadline">GitHub</a>
+    <a href="https://github.com/utluiz/loadline/tree/main/docs">Docs</a>
+    <a href="https://github.com/utluiz/loadline/releases">Releases</a>
+    <a href="https://github.com/utluiz/loadline">GitHub</a>
   </nav>
 </header>
 
@@ -85,8 +85,8 @@
   <p class="lede">loadline measures how much concurrent work a node can carry before it degrades, keeps the service at that line, and turns the excess away before it does damage. It reports one number for autoscaling. There is nothing to configure.</p>
   <pre><code>loadline run --listen 8080 -- node server.js</code></pre>
   <div class="cta">
-    <a class="button primary" href="https://github.com/your_github_org/loadline#start">Get started</a>
-    <a class="button" href="https://github.com/your_github_org/loadline/blob/main/docs/how-it-works.md">How it works</a>
+    <a class="button primary" href="https://github.com/utluiz/loadline#start">Get started</a>
+    <a class="button" href="https://github.com/utluiz/loadline/blob/main/docs/how-it-works.md">How it works</a>
   </div>
 </div>
 
@@ -117,7 +117,7 @@
     </tbody>
   </table>
   </div>
-  <p>When requests hold memory, the unprotected service runs out of it and crash-loops: 19 worker crashes, 24,243 failed requests. Under loadline: two crashes in the first second, while it learns where the cliff is, then none, and 68 failed requests. <a href="https://github.com/your_github_org/loadline/blob/main/docs/limitations.md">What it cannot do</a> is written down.</p>
+  <p>When requests hold memory, the unprotected service runs out of it and crash-loops: 19 worker crashes, 24,243 failed requests. Under loadline: two crashes in the first second, while it learns where the cliff is, then none, and 68 failed requests. <a href="https://github.com/utluiz/loadline/blob/main/docs/limitations.md">What it cannot do</a> is written down.</p>
 </section>
 
 <section aria-labelledby="how">
@@ -167,10 +167,10 @@ node --require @loadline/node/register server.js</code></pre>
   <h2 id="install">Install</h2>
   <table>
     <tbody>
-      <tr><th scope="row">Shell</th><td><code>curl -fsSL https://raw.githubusercontent.com/your_github_org/loadline/main/install.sh | sh</code></td></tr>
-      <tr><th scope="row">Homebrew</th><td><code>brew install your_github_org/tap/loadline</code></td></tr>
+      <tr><th scope="row">Shell</th><td><code>curl -fsSL https://raw.githubusercontent.com/utluiz/loadline/main/install.sh | sh</code></td></tr>
+      <tr><th scope="row">Homebrew</th><td><code>brew install utluiz/tap/loadline</code></td></tr>
       <tr><th scope="row">npm</th><td><code>npm install @loadline/node</code></td></tr>
-      <tr><th scope="row">Container</th><td><code>COPY --from=ghcr.io/your_github_org/loadline:0.1 /loadline /usr/local/bin/loadline</code></td></tr>
+      <tr><th scope="row">Container</th><td><code>COPY --from=ghcr.io/utluiz/loadline:0.1 /loadline /usr/local/bin/loadline</code></td></tr>
       <tr><th scope="row">Cargo</th><td><code>cargo install loadline --locked</code></td></tr>
     </tbody>
   </table>
@@ -179,11 +179,11 @@ node --require @loadline/node/register server.js</code></pre>
 </main>
 
 <footer>
-  <a href="https://github.com/your_github_org/loadline">Source</a>
-  <a href="https://github.com/your_github_org/loadline/tree/main/docs">Documentation</a>
-  <a href="https://github.com/your_github_org/loadline/blob/main/SECURITY.md">Security</a>
-  <a href="https://github.com/your_github_org/loadline/blob/main/docs/compliance/README.md">Compliance</a>
-  <a href="https://github.com/your_github_org/loadline/blob/main/LICENSE">MIT</a>
+  <a href="https://github.com/utluiz/loadline">Source</a>
+  <a href="https://github.com/utluiz/loadline/tree/main/docs">Documentation</a>
+  <a href="https://github.com/utluiz/loadline/blob/main/SECURITY.md">Security</a>
+  <a href="https://github.com/utluiz/loadline/blob/main/docs/compliance/README.md">Compliance</a>
+  <a href="https://github.com/utluiz/loadline/blob/main/LICENSE">MIT</a>
 </footer>
 
 </div>

@@ -2,8 +2,8 @@
 
 Bug reports, fixes, tests, documentation and new ideas are all welcome. This page covers how to set up, what the development loop looks like, and what a pull request needs before it can be merged.
 
-- Questions and ideas: [GitHub Discussions](https://github.com/your_github_org/loadline/discussions).
-- Bugs and feature requests: [issues](https://github.com/your_github_org/loadline/issues).
+- Questions and ideas: [GitHub Discussions](https://github.com/utluiz/loadline/discussions).
+- Bugs and feature requests: [issues](https://github.com/utluiz/loadline/issues).
 - Vulnerabilities: never in public. See [SECURITY.md](SECURITY.md).
 - Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -14,7 +14,7 @@ For anything larger than a small fix, open an issue or a discussion first, so th
 Tools are pinned with [mise](https://mise.jdx.dev). It installs the Rust toolchain, Node.js and the linters at the versions in `mise.toml`, and runs the project's tasks. Nothing else needs to be installed by hand.
 
 ```sh
-git clone https://github.com/your_github_org/loadline
+git clone https://github.com/utluiz/loadline
 cd loadline
 mise install        # once, and again when mise.toml changes
 ```

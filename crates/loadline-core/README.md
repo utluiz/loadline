@@ -1,6 +1,6 @@
 # loadline-core
 
-The control algorithms behind [loadline](https://github.com/your_github_org/loadline),
+The control algorithms behind [loadline](https://github.com/utluiz/loadline),
 as a library with no I/O and no dependencies:
 
 - `Limiter`: an adaptive concurrency limiter. It starts with no limit, learns

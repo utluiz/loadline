@@ -15,14 +15,14 @@
     "sqs"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/your_github_org/loadline#readme",
+  "homepage": "https://github.com/utluiz/loadline#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/your_github_org/loadline.git",
+    "url": "git+https://github.com/utluiz/loadline.git",
     "directory": "sdk/node"
   },
   "bugs": {
-    "url": "https://github.com/your_github_org/loadline/issues"
+    "url": "https://github.com/utluiz/loadline/issues"
   },
   "main": "lib/index.js",
   "types": "index.d.ts",

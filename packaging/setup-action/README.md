@@ -1,6 +1,6 @@
 # Setup loadline
 
-Installs [loadline](https://github.com/your_github_org/loadline) on a GitHub
+Installs [loadline](https://github.com/utluiz/loadline) on a GitHub
 Actions runner and puts it on the `PATH`.
 
 loadline finds out how much concurrent work a service can handle, holds it at
@@ -11,7 +11,7 @@ runs it, and for replaying overload scenarios with `loadline simulate`.
 ```yaml
 steps:
   - uses: actions/checkout@v5
-  - uses: your_github_org/loadline/packaging/setup-action@v0.1.0
+  - uses: utluiz/loadline/packaging/setup-action@v0.1.0
   - run: loadline run --listen 8080 -- node server.js &
   - run: npx autocannon -c 200 -d 20 http://127.0.0.1:8080/
   - run: loadline status
@@ -22,7 +22,7 @@ steps:
 | Input | Default | |
 |---|---|---|
 | `version` | `latest` | The release to install, such as `0.1.0` |
-| `repository` | `your_github_org/loadline` | Where to download the release from. For forks and mirrors |
+| `repository` | `utluiz/loadline` | Where to download the release from. For forks and mirrors |
 
 ## Outputs
 

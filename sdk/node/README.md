@@ -8,7 +8,7 @@ traffic spike.
 
 This package is the Node SDK and the `loadline` binary in one install. For
 what loadline is and how it decides, see the
-[project README](https://github.com/your_github_org/loadline#readme).
+[project README](https://github.com/utluiz/loadline#readme).
 
 ```bash
 npm install @loadline/node
@@ -36,7 +36,7 @@ That is all. From then on:
 Nothing is limited until there is evidence of trouble, and if loadline itself
 has a problem your service runs as if it were not there.
 
-If the service is started with [`loadline run`](https://github.com/your_github_org/loadline/blob/main/docs/deployment.md),
+If the service is started with [`loadline run`](https://github.com/utluiz/loadline/blob/main/docs/deployment.md),
 you do not even need the flag: loadline loads this package into the service
 when it finds it in `node_modules`.
 
@@ -202,10 +202,10 @@ on one machine that each start an agent should each be given a port
 
 ## Links
 
-- [How loadline works](https://github.com/your_github_org/loadline/blob/main/docs/how-it-works.md)
-- [Configuration](https://github.com/your_github_org/loadline/blob/main/docs/configuration.md)
-- [What it does not do](https://github.com/your_github_org/loadline/blob/main/docs/limitations.md)
-- [Changelog](https://github.com/your_github_org/loadline/blob/main/CHANGELOG.md)
-- [Security policy](https://github.com/your_github_org/loadline/blob/main/SECURITY.md)
+- [How loadline works](https://github.com/utluiz/loadline/blob/main/docs/how-it-works.md)
+- [Configuration](https://github.com/utluiz/loadline/blob/main/docs/configuration.md)
+- [What it does not do](https://github.com/utluiz/loadline/blob/main/docs/limitations.md)
+- [Changelog](https://github.com/utluiz/loadline/blob/main/CHANGELOG.md)
+- [Security policy](https://github.com/utluiz/loadline/blob/main/SECURITY.md)
 
 MIT.

@@ -15,7 +15,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY . .
 
-COPY --from=ghcr.io/your_github_org/loadline:0.1 /loadline /usr/local/bin/loadline
+COPY --from=ghcr.io/utluiz/loadline:0.1 /loadline /usr/local/bin/loadline
 
 USER node
 EXPOSE 8080

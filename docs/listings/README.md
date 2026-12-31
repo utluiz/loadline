@@ -80,10 +80,10 @@ SRE, proxy, sidecar, Node.js, Kubernetes, Rust
 
 | | |
 |---|---|
-| Source | `https://github.com/your_github_org/loadline` |
-| Documentation | `https://github.com/your_github_org/loadline/tree/main/docs` |
-| Landing page | `https://your_github_org.github.io/loadline/` |
-| Issues and support | `https://github.com/your_github_org/loadline/issues`, [SUPPORT.md](../../SUPPORT.md) |
+| Source | `https://github.com/utluiz/loadline` |
+| Documentation | `https://github.com/utluiz/loadline/tree/main/docs` |
+| Landing page | `https://utluiz.github.io/loadline/` |
+| Issues and support | `https://github.com/utluiz/loadline/issues`, [SUPPORT.md](../../SUPPORT.md) |
 | Security contact | [SECURITY.md](../../SECURITY.md) (GitHub private vulnerability reporting) |
 | Privacy | [docs/compliance/privacy-and-data.md](../compliance/privacy-and-data.md): loadline collects nothing and sends nothing anywhere you did not configure |
 

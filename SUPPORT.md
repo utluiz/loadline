@@ -6,9 +6,9 @@ loadline is an open-source project. Help is given by maintainers and other users
 
 | You have | Go to |
 | --- | --- |
-| A question, or an idea to talk through | [GitHub Discussions](https://github.com/your_github_org/loadline/discussions) |
-| A bug or a feature request | [GitHub Issues](https://github.com/your_github_org/loadline/issues) |
-| A suspected vulnerability | [A private security advisory](https://github.com/your_github_org/loadline/security/advisories/new). See [SECURITY.md](SECURITY.md) |
+| A question, or an idea to talk through | [GitHub Discussions](https://github.com/utluiz/loadline/discussions) |
+| A bug or a feature request | [GitHub Issues](https://github.com/utluiz/loadline/issues) |
+| A suspected vulnerability | [A private security advisory](https://github.com/utluiz/loadline/security/advisories/new). See [SECURITY.md](SECURITY.md) |
 | A concern about someone's conduct | maintainers@example.invalid. See the [Code of Conduct](CODE_OF_CONDUCT.md) |
 
 Please do not report vulnerabilities in issues or discussions.

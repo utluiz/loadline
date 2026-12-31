@@ -9,7 +9,7 @@
 #   As a source for your own image, so that loadline starts your service
 #   and sees the same CPU and memory limits it does:
 #
-#     COPY --from=ghcr.io/your_github_org/loadline:0.1 /loadline /usr/local/bin/loadline
+#     COPY --from=ghcr.io/utluiz/loadline:0.1 /loadline /usr/local/bin/loadline
 #     ENTRYPOINT ["loadline", "run", "--listen", "8080", "--"]
 #     CMD ["node", "server.js"]
 #
@@ -34,8 +34,8 @@ ENV LOADLINE_SOCKET=/run/loadline/loadline.sock \
 LABEL org.opencontainers.image.title="loadline" \
       org.opencontainers.image.description="Overload protection and an autoscaling signal for services: finds the load a node can carry, holds it there, and reports how full it is." \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.source="https://github.com/your_github_org/loadline" \
-      org.opencontainers.image.documentation="https://github.com/your_github_org/loadline#readme"
+      org.opencontainers.image.source="https://github.com/utluiz/loadline" \
+      org.opencontainers.image.documentation="https://github.com/utluiz/loadline#readme"
 
 USER 65532:65532
 ENTRYPOINT ["/loadline"]

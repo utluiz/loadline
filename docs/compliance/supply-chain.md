@@ -32,8 +32,8 @@ shasum -a 256 --check --ignore-missing SHA256SUMS    # macOS
 Build provenance, with the GitHub CLI:
 
 ```sh
-gh attestation verify <file> --repo your_github_org/loadline
-gh attestation verify oci://ghcr.io/your_github_org/loadline:<version> --repo your_github_org/loadline
+gh attestation verify <file> --repo utluiz/loadline
+gh attestation verify oci://ghcr.io/utluiz/loadline:<version> --repo utluiz/loadline
 ```
 
 npm provenance, for the packages installed in a project:

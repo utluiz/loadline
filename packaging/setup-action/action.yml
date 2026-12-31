@@ -13,7 +13,7 @@ inputs:
   repository:
     description: Repository to download the release from.
     required: false
-    default: your_github_org/loadline
+    default: utluiz/loadline
 
 outputs:
   version:

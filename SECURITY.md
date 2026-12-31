@@ -11,7 +11,7 @@ loadline is pre-1.0. Security fixes go into the latest release only. There are n
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub: <https://github.com/your_github_org/loadline/security/advisories/new>
+Report it privately through GitHub: <https://github.com/utluiz/loadline/security/advisories/new>
 
 Do not open a public issue, discussion or pull request for a suspected vulnerability. There is no security mailbox. The advisory form is the private channel.
 
@@ -88,8 +88,8 @@ shasum -a 256 --check --ignore-missing SHA256SUMS    # macOS
 Release binaries and the container image have build provenance attestations, which show that the artifact was built by this repository's release workflow. Verify one with the GitHub CLI:
 
 ```sh
-gh attestation verify <file> --repo your_github_org/loadline
-gh attestation verify oci://ghcr.io/your_github_org/loadline:<version> --repo your_github_org/loadline
+gh attestation verify <file> --repo utluiz/loadline
+gh attestation verify oci://ghcr.io/utluiz/loadline:<version> --repo utluiz/loadline
 ```
 
 The npm packages are published with provenance when the repository is public. `npm audit signatures` checks it for the packages installed in a project.

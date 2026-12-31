@@ -40,12 +40,12 @@ the limiting.
 ### In a container
 
 ```dockerfile
-COPY --from=ghcr.io/your_github_org/loadline:0.1 /loadline /usr/local/bin/loadline
+COPY --from=ghcr.io/utluiz/loadline:0.1 /loadline /usr/local/bin/loadline
 ENTRYPOINT ["loadline", "run", "--"]
 CMD ["node", "server.js"]
 ```
 
-The image `ghcr.io/your_github_org/loadline` contains the one static binary
+The image `ghcr.io/utluiz/loadline` contains the one static binary
 and nothing else (no shell, no libc), for `linux/amd64` and `linux/arm64`.
 It runs on any base image, including Alpine and distroless. A full example
 is [`deploy/docker/Dockerfile`](../deploy/docker/Dockerfile).

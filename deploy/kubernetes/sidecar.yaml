@@ -45,7 +45,7 @@ spec:
             - name: loadline
               mountPath: /var/run/loadline
         - name: loadline
-          image: ghcr.io/your_github_org/loadline:0.1
+          image: ghcr.io/utluiz/loadline:0.1
           args: ["agent", "--listen", "8080", "--upstream", "3000"]
           env:
             - name: LOADLINE_ADMIN

@@ -27,4 +27,4 @@ loadline is a command-line program and a background process. It has no graphical
 - **Input formats.** Durations (`250ms`, `2s`, `1m`) and sizes (`512MiB`, `1GiB`) on the command line use English unit suffixes.
 - **Proxied traffic is not interpreted.** The proxy forwards bytes. Character encodings and languages in requests and responses pass through unchanged.
 
-Reports about accessibility problems are welcome as [issues](https://github.com/your_github_org/loadline/issues).
+Reports about accessibility problems are welcome as [issues](https://github.com/utluiz/loadline/issues).

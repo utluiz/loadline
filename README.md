@@ -10,11 +10,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/your_github_org/loadline/actions/workflows/ci.yml"><img src="https://github.com/your_github_org/loadline/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/your_github_org/loadline/releases/latest"><img src="https://img.shields.io/github/v/release/your_github_org/loadline?sort=semver" alt="Latest release"></a>
+  <a href="https://github.com/utluiz/loadline/actions/workflows/ci.yml"><img src="https://github.com/utluiz/loadline/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/utluiz/loadline/releases/latest"><img src="https://img.shields.io/github/v/release/utluiz/loadline?sort=semver" alt="Latest release"></a>
   <a href="https://www.npmjs.com/package/@loadline/node"><img src="https://img.shields.io/npm/v/@loadline/node" alt="npm"></a>
   <a href="https://crates.io/crates/loadline"><img src="https://img.shields.io/crates/v/loadline" alt="crates.io"></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/your_github_org/loadline"><img src="https://api.scorecard.dev/projects/github.com/your_github_org/loadline/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/utluiz/loadline"><img src="https://api.scorecard.dev/projects/github.com/utluiz/loadline/badge" alt="OpenSSF Scorecard"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
@@ -121,17 +121,17 @@ would have made, with its reason.
 
 | | |
 |---|---|
-| Shell | `curl -fsSL https://raw.githubusercontent.com/your_github_org/loadline/main/install.sh \| sh` |
-| Homebrew | `brew install your_github_org/tap/loadline` |
+| Shell | `curl -fsSL https://raw.githubusercontent.com/utluiz/loadline/main/install.sh \| sh` |
+| Homebrew | `brew install utluiz/tap/loadline` |
 | npm | `npm install @loadline/node` (the SDK and the binary; `npx loadline`) |
-| Container | `COPY --from=ghcr.io/your_github_org/loadline:0.1 /loadline /usr/local/bin/loadline` |
+| Container | `COPY --from=ghcr.io/utluiz/loadline:0.1 /loadline /usr/local/bin/loadline` |
 | Cargo | `cargo install loadline --locked`, or `cargo binstall loadline` |
-| GitHub Actions | `uses: your_github_org/loadline/packaging/setup-action@v0.1.0` |
-| By hand | An archive from [Releases](https://github.com/your_github_org/loadline/releases), checked against `SHA256SUMS` |
+| GitHub Actions | `uses: utluiz/loadline/packaging/setup-action@v0.1.0` |
+| By hand | An archive from [Releases](https://github.com/utluiz/loadline/releases), checked against `SHA256SUMS` |
 
 Linux (x86_64 and arm64, any distribution) and macOS. Every release has
 checksums, a software bill of materials and build provenance:
-`gh attestation verify <archive> --repo your_github_org/loadline`.
+`gh attestation verify <archive> --repo utluiz/loadline`.
 
 ## How it decides
 
