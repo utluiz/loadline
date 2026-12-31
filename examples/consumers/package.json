@@ -1,0 +1,12 @@
+{
+  "name": "loadline-sample-consumers",
+  "private": true,
+  "description": "Two endless consumers whose parallelism loadline adjusts: one bound by the event loop, one by CPU",
+  "type": "module",
+  "dependencies": {
+    "@loadline/node": "file:../../sdk/node"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -210,6 +210,7 @@ Everything else is optional: [configuration](docs/configuration.md).
 | [Operations](docs/operations.md) | Reading the status, "why did it do that", logs, signals |
 | [Node SDK](sdk/node/README.md) | HTTP servers, consumers, pools, custom signals |
 | [SDK protocol](docs/protocol.md) | For writing an SDK in another language |
+| [Sample consumers](examples/consumers/README.md) | Two endless consumers to run and watch: one bound by its event loop, one by CPU |
 | [Limitations](docs/limitations.md) | What it does not do |
 | [Releasing](docs/releasing.md) | How releases are made, and the one-time setup |
 | [Compliance](docs/compliance/README.md) | Privacy, licensing, supply chain, export |

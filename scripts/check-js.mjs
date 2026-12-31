@@ -1,5 +1,6 @@
 // Syntax-checks every JavaScript file of the SDK, the examples and the
-// scripts, and makes sure the type declarations name what the SDK exports.
+// scripts, and every TypeScript example (which has to be syntax Node can run
+// as it is), and makes sure the type declarations name what the SDK exports.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,7 +15,7 @@ function* walk(dir) {
     if (skip.has(name)) continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) yield* walk(path);
-    else if (/\.(js|cjs|mjs)$/.test(name)) yield path;
+    else if (/\.(js|cjs|mjs|ts)$/.test(name) && !name.endsWith('.d.ts')) yield path;
   }
 }
 

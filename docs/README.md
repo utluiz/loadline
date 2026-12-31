@@ -14,5 +14,7 @@
 | [Listings](listings/README.md) | What each registry and marketplace shows, and the text and pictures for them |
 | [Compliance](compliance/README.md) | Privacy, export, licensing, supply chain, accessibility |
 
-Ready-made deployment files are in [`deploy/`](../deploy). The pictures, with
+Two consumers to run and watch, one bound by its event loop and one by CPU,
+are in [`examples/consumers/`](../examples/consumers/README.md). Ready-made
+deployment files are in [`deploy/`](../deploy). The pictures, with
 text transcripts, are in [`assets/`](assets).

@@ -92,6 +92,16 @@ description = "Overload a real service with and without loadline (latency | memo
 depends = ["build"]
 run = "node examples/demo.js"
 
+[tasks.sample]
+description = "Run a sample consumer under loadline with live readings until Ctrl-C (async | cpu)"
+depends = ["build"]
+run = "node examples/consumers/run.ts"
+
+[tasks."test:samples"]
+description = "Run both sample consumers for about a minute each and check that loadline holds them"
+depends = ["build"]
+run = ["node examples/consumers/run.ts async --check", "node examples/consumers/run.ts cpu --check"]
+
 [tasks.simulate]
 description = "Run a simulated overload scenario (pass a scenario name, or none to list them)"
 run = "cargo run --release --locked -q -p loadline -- simulate"

@@ -123,6 +123,18 @@ jobs:
       - name: Requests that hold memory
         run: mise run demo -- memory --assert | tee -a "$GITHUB_STEP_SUMMARY"
 
+  samples:
+    name: Sample consumers, held by loadline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: A consumer bound by its event loop, and one bound by CPU
+        run: mise run test:samples
+
   package:
     name: Release dry run
     runs-on: ubuntu-24.04
@@ -159,7 +171,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [lint, test, sdk, msrv, container, demo, package]
+    needs: [lint, test, sdk, msrv, container, demo, samples, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

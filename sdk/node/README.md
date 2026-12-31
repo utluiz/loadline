@@ -107,6 +107,11 @@ for (;;) {
 }
 ```
 
+Two complete consumers, one that waits on HTTP requests and one that
+computes, with a runner that shows what loadline measures and decides while
+they run, are in
+[`examples/consumers`](https://github.com/utluiz/loadline/tree/main/examples/consumers).
+
 ### Anything else
 
 ```js
