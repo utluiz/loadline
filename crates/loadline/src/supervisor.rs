@@ -198,7 +198,7 @@ impl Supervisor {
                 Err(e) => {
                     // A command that cannot be executed will not start working
                     // by being retried.
-                    crate::log::error(&format!("cannot start `{}`: {e}", self.command.join(" ")));
+                    crate::log::error(&format!("cannot start `{}`: {e}", self.command[0]));
                     if !self.spawned_once.load(Ordering::Relaxed) {
                         std::process::exit(127);
                     }
@@ -310,8 +310,33 @@ impl Supervisor {
         w.retire.notify_one();
     }
 
+    /// Stops a worker and starts another in its place, in that order.
+    ///
+    /// On a port fixed in the service the two cannot listen together, and a
+    /// replacement started early would look ready the moment the old worker
+    /// answered for it. Its requests finish, it stops, and until the new
+    /// process listens the proxy answers 503.
+    async fn restart(self: &Arc<Self>, old: &Arc<Worker>, why: &str) {
+        self.shared.log(&format!(
+            "restarting worker {} ({why}): its port is fixed, so nothing is served until it listens again",
+            old.id
+        ));
+        self.retire(old).await;
+        // Retiring asks; the port is free once the process has gone.
+        let deadline = Instant::now() + self.shared.cfg.grace + Duration::from_secs(2);
+        while old.state() != WorkerState::Stopped && Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        if !self.shared.draining.load(Ordering::Relaxed) {
+            self.add_worker();
+        }
+    }
+
     /// Starts a replacement, waits for it to take traffic, retires the old one.
     async fn replace(self: &Arc<Self>, old: &Arc<Worker>, why: &str) {
+        if self.with_ports && self.fixed_port.is_some() {
+            return self.restart(old, why).await;
+        }
         self.shared.log(&format!("replacing worker {} ({why})", old.id));
         let Some(new) = self.add_worker() else { return };
         let deadline = Instant::now() + self.shared.cfg.startup_timeout;
@@ -420,6 +445,7 @@ impl Supervisor {
 mod tests {
     use super::*;
     use crate::config::Config;
+    use loadline_core::{Priority, Profile};
 
     fn supervisor(command: &[&str]) -> (Arc<Shared>, Arc<Supervisor>) {
         let mut cfg = Config::for_tests();
@@ -488,6 +514,55 @@ mod tests {
         assert!(until(|| out.exists() && !std::fs::read_to_string(&out).unwrap().is_empty()).await);
         let text = std::fs::read_to_string(&out).unwrap();
         assert_eq!(text.trim(), format!("{} /nonexistent/loadline-test.sock 0", w.id));
+        sup.stop_all().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_worker_on_a_fixed_port_is_stopped_before_its_replacement_starts() {
+        // Stands in for the port the service listens on. Whatever holds it
+        // answers a readiness check, which is how a replacement started
+        // beside the old worker would look ready before it had bound anything.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let dir = std::env::temp_dir().join(format!("ll-sup-fixed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("order.txt");
+        let script = format!(
+            "trap 'echo \"stop $LOADLINE_WORKER\" >> {out}; exit 0' TERM; \
+             echo \"start $LOADLINE_WORKER\" >> {out}; \
+             sleep 300 & wait",
+            out = out.display()
+        );
+        let mut cfg = Config::for_tests();
+        cfg.grace = Duration::from_millis(500);
+        let shared = Shared::new(cfg, "run");
+        let pool = shared.ensure_pool("http", Profile::Balanced, Priority::Normal, true, None, None);
+        let command = vec!["sh".to_string(), "-c".to_string(), script];
+        let sup = Supervisor::new(shared.clone(), command, Some(pool), 1, 1, false, false, Some(port));
+
+        let events = || std::fs::read_to_string(&out).unwrap_or_default();
+        let old = sup.add_worker().unwrap();
+        assert!(until(|| old.state() == WorkerState::Ready).await);
+        // Ready is the listener above answering; the process is running once
+        // it has said so.
+        assert!(until(|| events().lines().count() == 1).await, "the first worker started");
+        sup.rolling_restart().await;
+
+        assert_eq!(old.state(), WorkerState::Stopped);
+        let workers = shared.workers.read().unwrap().clone();
+        assert_eq!(workers.len(), 1, "one worker, as before");
+        let new = workers[0].clone();
+        assert_ne!(new.id, old.id);
+        assert!(until(|| new.state() == WorkerState::Ready).await, "the new worker came up");
+        assert!(until(|| events().lines().count() >= 3).await, "three events, not {:?}", events());
+        let text = events();
+        let order: Vec<&str> = text.lines().collect();
+        let expected = [format!("start {}", old.id), format!("stop {}", old.id), format!("start {}", new.id)];
+        assert_eq!(order, expected, "the old worker had gone before the new one started");
+
         sup.stop_all().await;
         let _ = std::fs::remove_dir_all(&dir);
     }
